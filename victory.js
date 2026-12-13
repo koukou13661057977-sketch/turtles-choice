@@ -63,7 +63,7 @@ export function coralVictoryPose(elapsed,player,aspect,reduced=false,start={}){
   const turn=smoothstep(time,.45,.76);
   const gesture=smoothstep(time,.76,.90);
   const orbit=.54+1.86*smoothstep(time,.02,.56)-.96*smoothstep(time,.60,.94);
-  const distance=clamp(11.8/Math.sqrt(aspect),9.3,17.4)+1.3*climb-.55*gesture;
+  const distance=clamp(11.8/Math.sqrt(aspect),9.3,17.4)+1.3*climb-1.51*gesture;
   const cameraHeight=1.65-3.55*smoothstep(time,.06,.48)+2.05*smoothstep(time,.55,.89);
   const swimmingYaw=.34-.66*Math.sin(time*Math.PI*1.8);
   return {
@@ -116,14 +116,14 @@ export function createVictoryLight(){
 }
 
 export function createCoralCelebration(){
-  const ribbonCount=114,pearlsPerBurst=24,laurelCount=34;
-  const bursts=[{at:2.32,life:2.15},{at:4.72,life:2.42},{at:6.60,life:3.05}];
+  const ribbonCount=114,pearlsPerBurst=36,laurelCount=49;
+  const bursts=[{at:2.32,life:2.15},{at:4.72,life:2.42},{at:6.60,life:3.05},{at:8.46,life:2.42}];
   const count=ribbonCount+bursts.length*pearlsPerBurst+laurelCount;
   const geometry=new THREE.BufferGeometry();
   const positions=new THREE.BufferAttribute(new Float32Array(count*3),3).setUsage(THREE.DynamicDrawUsage);
   const opacity=new THREE.BufferAttribute(new Float32Array(count),1).setUsage(THREE.DynamicDrawUsage);
   const sizes=Float32Array.from({length:count},(_,i)=>.23+(i%9)*.078);
-  const kinds=Float32Array.from({length:count},(_,i)=>i<ribbonCount?0:i%3+1);
+  const kinds=Float32Array.from({length:count},(_,i)=>i<ribbonCount?0:i>=count-laurelCount&&i%4===0?4:i%3+1);
   geometry.setAttribute('position',positions);
   geometry.setAttribute('aOpacity',opacity);
   geometry.setAttribute('aSize',new THREE.BufferAttribute(sizes,1));
@@ -141,7 +141,7 @@ export function createCoralCelebration(){
       void main(){
         vec4 point=modelViewMatrix*vec4(position,1.);
         gl_Position=projectionMatrix*point;
-        gl_PointSize=clamp(330.*aSize/max(3.,-point.z),2.,23.)*uPixelRatio;
+        gl_PointSize=clamp((aKind>3.5?530.:332.*aSize)/max(3.,-point.z),2.,aKind>3.5?46.:23.)*uPixelRatio;
         vOpacity=aOpacity;
         vKind=aKind;
       }`,
@@ -159,6 +159,12 @@ export function createCoralCelebration(){
         if(vKind>.5)tint=vec3(1.,.65,.52);
         if(vKind>1.5)tint=vec3(.96,.81,.48);
         if(vKind>2.5)tint=vec3(.80,.69,1.);
+        if(vKind>3.5){
+          vec2 q=abs(p);
+          float ray=exp(-54.*min(q.x,q.y))*(1.-smoothstep(.08,.49,r));
+          tint=vec3(1.,.9,.66);
+          pearl=ray+exp(-r*r*91.)+.42*exp(-r*r*14.);
+        }
         gl_FragColor=vec4(tint,min(1.,vKind<.5?bubble:pearl)*vOpacity);
       }`,
   });
@@ -185,13 +191,13 @@ export function createCoralCelebration(){
     }
   }
 
-  function drawPearls(elapsed,player){
+  function drawPearls(elapsed,player,scale){
     bursts.forEach(({at,life},burst)=>{
       const origin=coralSwimPath(at/SPECIAL_VICTORY_SECONDS,player);
       for(let j=0;j<pearlsPerBurst;j++){
         const i=ribbonCount+burst*pearlsPerBurst+j;
         const age=elapsed-at-(j%4)*.045;
-        if(age<=0||age>=life){opacity.setX(i,0);continue;}
+        if(age<=0||age>=life||scale<1){opacity.setX(i,0);continue;}
         const angle=j*Math.PI*2/pearlsPerBurst+burst*.22;
         const radius=.58+(1-Math.exp(-age*1.4))*(3.2+(j%5)*.38);
         const horizontal=Math.cos(angle)*radius;
@@ -205,14 +211,14 @@ export function createCoralCelebration(){
   function drawLaurel(elapsed,player,scale){
     const center=coralSwimPath(1,player);
     const reveal=smoothstep(elapsed,7.7,9.52);
-    const radius=lerp(3.1,4.15,reveal);
+    const radius=lerp(2.36,3.05,reveal);
     for(let j=0;j<laurelCount;j++){
       const i=count-laurelCount+j;
       const angle=.16+j/(laurelCount-1)*(Math.PI-.32);
       const offset=radius+Math.sin(j*2.08)*.34;
       const horizontal=Math.cos(angle)*offset;
-      positions.setXYZ(i,center.x+(horizontal*.15-1.9)*scale,center.y+(-.26+Math.sin(angle)*offset*.57)*scale,center.z-(horizontal+1.15)*scale);
-      opacity.setX(i,reveal*(.57+(j%4)*.085));
+      positions.setXYZ(i,center.x+(horizontal*.15-1.9)*scale,center.y+(-.26+Math.sin(angle)*offset*.78)*scale,center.z-(horizontal+.26)*scale);
+      opacity.setX(i,reveal*(.69+(j%4)*.094));
     }
   }
 
@@ -222,7 +228,7 @@ export function createCoralCelebration(){
       mesh.visible=!!player;
       if(!player)return;
       const time=reduced?SPECIAL_VICTORY_SECONDS:elapsed;
-      drawRibbon(time,player);drawPearls(time,player);drawLaurel(time,player,scale);
+      drawRibbon(time,player);drawPearls(time,player,scale);drawLaurel(time,player,scale);
       positions.needsUpdate=true;opacity.needsUpdate=true;
     },
   };

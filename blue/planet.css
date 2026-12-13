@@ -1,0 +1,36 @@
+@font-face{font-family:Field;src:url('../assets/field-serif.woff')}
+*{box-sizing:border-box}body{margin:auto;width:min(1180px,89vw);background:#f5f5ed;color:#073848;font:16px system-ui,"Microsoft YaHei",sans-serif;padding-bottom:42px}
+header,nav,.brand,.intro,.switch,.detail,.go{display:flex;align-items:center;justify-content:space-between}
+header{padding:clamp(17px,3.3vh,38px) 0;border-bottom:1px solid #0e496129}
+.brand{gap:12px;font-size:15px;font-weight:850;letter-spacing:.18em}.brand svg{width:40px}
+nav{gap:10px}nav svg{width:20px;vertical-align:middle}
+button,select{color:inherit;font:inherit;font-weight:600;font-size:14px;background:transparent;cursor:pointer;border:0;border-radius:36px;padding:10px 21px}
+nav button,select,.switch{border:1px solid #06364840}nav button{padding:10px}select{padding:9px 12px}
+.intro{padding:clamp(20px,4.4vh,65px) 0;gap:15px}
+h1,h2,p{margin:0}h1{font:500 clamp(46px,5vw,78px)/1.13 Field,serif;letter-spacing:-.03em}
+.switch{padding:4px;border-radius:36px}button[aria-pressed=true],nav button:hover{background:#073848;color:#fff}
+section{display:grid;grid-template-columns:1fr 1fr;gap:clamp(16px,2.2vw,40px)}
+a{display:block;text-decoration:none;color:inherit;border-radius:28px;overflow:hidden;box-shadow:0 10px 35px #08384713;background:white;transition:transform .25s}
+.scene{height:clamp(240px,min(32vw,47vh),440px);position:relative;background:radial-gradient(ellipse at 71% 0%,#73e2d9,transparent 60%),linear-gradient(0deg,#045268,#13979c);overflow:hidden}
+#penguin .scene{background:linear-gradient(#7bc8e4,#fff0d9 73%)}
+.decor,canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tag{position:absolute;top:21px;left:24px;border-radius:40px;padding:8px 15px;color:white;background:#073848ad;font-size:13px;font-weight:600}
+.detail{padding:clamp(20px,2.35vw,36px);gap:8px}
+h2{font-size:clamp(20px,2.35vw,34px);letter-spacing:-.028em;font-weight:730}
+p{margin-top:7px;color:#43626a;line-height:1.55;font-size:clamp(14px,1.23vw,19px)}
+.go{flex:none;justify-content:center;width:54px;aspect-ratio:1;border-radius:50%;background:#fbd988;font-size:29px}
+#penguin .go{background:#ed6538;color:white}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:4px solid #2771bc;outline-offset:4px}
+dialog{margin:auto;border:none;padding:26px;text-align:center;border-radius:24px;color:#073848}dialog img{display:block;width:min(70vw,350px)}dialog::backdrop{background:#042f40b5}#close{position:absolute;right:0;top:0;font-size:25px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){a:hover{transform:translateY(-5px)}}
+@media(max-width:720px){body{width:91vw}.brand{font-size:11px;gap:5px;letter-spacing:.1em}.brand svg{width:28px}nav{gap:5px}nav button,select{font-size:12px;padding:7px}h1{font-size:clamp(26px,8vw,46px)}.intro{gap:5px;padding:17px 0}.switch button{padding:7px 11px;font-size:12px}section{grid-template-columns:1fr}.scene{height:clamp(172px,min(58vw,29dvh),330px)}.detail{padding:13px 18px}.go{width:40px;font-size:22px}p{margin-top:2px;font-size:13px}.tag{font-size:10px;top:14px;left:12px;padding:6px 10px}a{border-radius:20px}}
+
+@media(max-height:620px) and (max-width:520px){
+ header{padding-block:9px}
+ .intro{padding:10px 0}
+ section{gap:12px}
+ .scene{height:clamp(122px,25dvh,154px)}
+ .detail{padding:9px 13px}
+ h2{font-size:17px}
+ .go{width:34px}
+}

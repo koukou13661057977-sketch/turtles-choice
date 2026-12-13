@@ -41,8 +41,8 @@ function leatherMaterial(){
         return (1.-smoothstep(.055,.14,length(f-offset)))*step(.67,h);
       }`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      float fleck=speck(vSkin*34.0);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.77,.84,.66),fleck*.46);
+      float fleck=speck(vSkin*18.)+.66*speck(vSkin*33.);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.77,.84,.66),min(.77,fleck*.72));
       diffuseColor.rgb*=.97+.03*sin(vSkin.x*139.+sin(vSkin.z*161.))*sin(vSkin.y*127.);`);
   };
   m.customProgramCacheKey=()=> 'leatherback-skin-v5';return m;
@@ -56,7 +56,7 @@ function shellShape(u,v){
     const xratio=Math.cos(angle);
     for(const ridge of [-.82,-.58,-.30,0,.30,.58,.82]){
       const d=(xratio-ridge)/.041;
-      y+=.024*Math.exp(-d*d)*Math.pow(r,.7);
+      y+=.045*Math.exp(-d*d)*Math.pow(r,.7);
     }
   }
   return [Math.cos(angle)*width,y,z];
@@ -84,8 +84,8 @@ export function createTurtleModel(species='leatherback'){
   const skin=leatherMaterial(),mouthMat=materials('#245356'),under=materials('#dedbb0',{roughness:.70});
   const carapace=surface(160,64,shellShape,(p,u,v)=>{
     const upper=Math.sin(u*TAU)>0,t=(1-Math.cos(v*Math.PI))/2;
-    let c=upper?mix(color('#337b80'),color('#77aa94'),.20+.27*Math.sin(u*TAU)+.06*Math.sin(t*16)):mix(color('#a5bba0'),color('#e1dcb0'),.64);
-    if(upper){let ridge=0;for(const r of [-.82,-.58,-.30,0,.30,.58,.82])ridge=Math.max(ridge,Math.exp(-Math.pow((Math.cos(u*TAU)-r)/.052,2)));c.lerp(color('#bad2ac'),ridge*.30*Math.sin(v*Math.PI));}
+    let c=upper?mix(color('#163c51'),color('#32777e'),.13+.27*Math.sin(u*TAU)+.06*Math.sin(t*16)):mix(color('#a5bba0'),color('#e1dcb0'),.64);
+    if(upper){let ridge=0;for(const r of [-.82,-.58,-.30,0,.30,.58,.82])ridge=Math.max(ridge,Math.exp(-Math.pow((Math.cos(u*TAU)-r)/.045,2)));c.lerp(color('#87bfaa'),ridge*.36*Math.sin(v*Math.PI));}
     c.multiplyScalar(.96+.04*Math.sin(p[0]*21+p[2]*19));return c;
   });
   mesh(root,carapace,skin,'carapace');
@@ -125,9 +125,9 @@ export function createTurtleModel(species='leatherback'){
   }
   const fins=[],rearFins=[];
   for(const side of [-1,1]){
-    const fin=new THREE.Group();fin.position.set(side*.86,-.10,-.73);fin.userData.side=side;root.add(fin);
+    const fin=new THREE.Group();fin.position.set(side*.79,-.10,-.73);fin.userData.side=side;root.add(fin);
     const blade=mesh(fin,finGeometry(side),skin,'flipper');fin.userData.blade=blade;fins.push(fin);
-    const rear=new THREE.Group();rear.position.set(side*.69,-.16,1.12);rear.rotation.y=-side*.35;root.add(rear);mesh(rear,finGeometry(side,true),skin,'rear-flipper');rear.userData.side=side;rearFins.push(rear);
+    const rear=new THREE.Group();rear.position.set(side*.52,-.095,.91);rear.rotation.y=-side*.35;root.add(rear);mesh(rear,finGeometry(side,true),skin,'rear-flipper');rear.userData.side=side;rearFins.push(rear);
   }
   const tail=ellipsoid(root,skin,[0,-.12,1.62],[.11,.09,.28],'tail');
   // Vertex colours are optional on the few small shared-sphere skin details.
@@ -139,54 +139,108 @@ export function createTurtleModel(species='leatherback'){
 // geometry. Static detail is vertex-coloured, avoiding texture downloads and
 // hundreds of separate decorative meshes.
 const hardPalettes={
-  green:{top:'#697d3b',light:'#c3ba68',dark:'#3e5031',skin:'#8b9d64',belly:'#e3d7a0',sideCount:4,width:1.13,height:.65,head:[.36,.30,.88]},
-  hawksbill:{top:'#875331',light:'#e4b461',dark:'#4c3425',skin:'#ad9b62',belly:'#eed6a0',sideCount:4,width:1.03,height:.63,head:[.32,.29,1.03]},
-  loggerhead:{top:'#9c5941',light:'#d09b64',dark:'#673c2e',skin:'#b87950',belly:'#e8cf99',sideCount:5,width:1.15,height:.69,head:[.56,.37,1.03]}
+  green:{top:'#235540',light:'#89ad56',dark:'#16332c',skin:'#628c61',belly:'#e3d7a0',sideCount:4,width:1.13,height:.65,head:[.36,.30,.88]},
+  hawksbill:{top:'#6e3824',light:'#d38131',dark:'#341e1b',skin:'#a68449',belly:'#eed6a0',sideCount:4,width:1.03,height:.63,head:[.32,.29,1.03]},
+  loggerhead:{top:'#79362e',light:'#cc753e',dark:'#4a2722',skin:'#ad6240',belly:'#e8cf99',sideCount:5,width:1.15,height:.69,head:[.56,.37,1.03]}
 };
 function hardWidth(p,z){return p.width*(1+(p===hardPalettes.loggerhead?-.17:p===hardPalettes.hawksbill?.10:0)*z/1.50);}
 function shellHeight(p,x,z){return .04+p.height*Math.sqrt(Math.max(.005,1-(x/hardWidth(p,z))**2-(z/1.5)**2));}
-function hardScute(parent,p,species,cx,cz,rx,rz,index){
-  const isHawk=species==='hawksbill',points=[],normals=[],colours=[],indices=[];
-  const centreColour=mix(color(p.top),color(p.light),.27+.09*Math.sin(index*2.13));
-  // Three bevel rings and a raised centre give each shield a physical lip.
-  for(let ring=0;ring<4;ring++)for(let i=0;i<12;i++){
-    const angle=i/12*TAU,rad=[1,.94,.67,.035][ring];
-    let x=cx+Math.cos(angle)*rx*rad,z=cz+Math.sin(angle)*rz*rad;
-    const ellipse=Math.sqrt((x/hardWidth(p,z))**2+(z/1.5)**2);if(ellipse>.965){x*=.965/ellipse;z*=.965/ellipse;}
-    const lift=[.012,.030,.037,.042][ring]+(isHawk?.035*(z-cz+rz)/(2*rz):0);
-    points.push(x,shellHeight(p,x,z)+lift,z);
-    let c=ring===0?color(p.dark):ring===1?mix(color(p.top),color(p.light),.65):centreColour.clone();
-    if(ring>=2){const flame=Math.sin(angle*(isHawk?5:3)+index)*Math.cos(angle*7-index);c.lerp(color(isHawk?p.dark:p.light),.17+.19*Math.max(0,flame));}
-    colours.push(c.r,c.g,c.b);
+// The five central shields and the paired lateral shields share a boundary.
+// Project from a square to the elliptical dome so even the rear plates fit.
+function hardScute(parent,p,species,side,row,index){
+  const centre=!side,rows=centre?5:p.sideCount;
+  const points=[],colours=[],indices=[],uvs=[];
+  const seam=z=>.309+.048*Math.cos((z+1)*Math.PI*5);
+  const mid=-1+(row+.5)*2/rows;
+  const edge=species==='hawksbill'?.985:.966;
+  const steps=32,rings=[1,.968,.91,.74,.53,.27,.015];
+  for(let j=0;j<rings.length;j++)for(let i=0;i<steps;i++){
+    const a=i*TAU/steps,r=rings[j],s=Math.sin(a),c=Math.cos(a);
+    const l=Math.max(Math.abs(s),Math.abs(c)),v=r*s/l,u=r*c/l;
+    const z0=mid+v/rows,cut=seam(z0);
+    const x0=centre?u*cut:side*(1+cut)*.5+u*(1-cut)*.5;
+    const z=z0*1.50*edge*Math.sqrt(1-.5*x0*x0);
+    const x=x0*hardWidth(p,z)*edge*Math.sqrt(1-.5*z0*z0);
+    const height=shellHeight(p,x,z)+[.005,.022,.035,.044,.048,.052,.053][j];
+    points.push(x,height+(species==='hawksbill'?.025*(v+1):0),z);
+    uvs.push(u+index*3,v);
+    const tint=j===0?color(p.dark):mix(color(p.top),color(p.light),.10+.09*Math.sin(index*7.51)+.42*r**4);
+    colours.push(tint.r,tint.g,tint.b);
+    const k=j*steps+i,n=j*steps+(i+1)%steps;
+    if(j+1<rings.length)indices.push(k,k+steps,n,n,k+steps,n+steps);
   }
-  for(let r=0;r<3;r++)for(let i=0;i<12;i++){const a=r*12+i,b=r*12+(i+1)%12,c=a+12,d=b+12;indices.push(a,c,b,b,c,d);}
-  for(let i=1;i<11;i++)indices.push(36,36+i+1,36+i);
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));g.setIndex(indices);g.computeVertexNormals();
+  const start=(rings.length-1)*steps;
+  for(let i=1;i<steps-1;i++)indices.push(start,start+i+1,start+i);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(indices);g.computeVertexNormals();
   mesh(parent,g,parent.userData.material,`scute-${index}`);
+}
+
+// Growth bands follow each physical scute. The polar coordinates are local
+// to the shield, so the markings don't slide as the animal banks or turns.
+function plateMaterial(species){
+  const mat=materials('#ffffff',{vertexColors:true,roughness:.44});
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.uFlame={value:species==='hawksbill'?.72:species==='loggerhead'?.46:.28};
+    shader.vertexShader='varying vec2 vPlate;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPlate=uv;');
+    shader.fragmentShader='varying vec2 vPlate; uniform float uFlame;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float seed=floor(vPlate.x/3.+.5);
+      vec2 xy=vec2(vPlate.x-seed*3.,vPlate.y);
+      float theta=atan(xy.y,xy.x+.001)+seed*1.51;
+      float r=mix(max(abs(xy.x),abs(xy.y)),length(xy),.33);
+      float streak=sin(theta*16.+sin(theta*7.+r*2.)*3.+sin(r*20.)*.32);
+      float rings=sin(r*44.+.48*sin(theta*9.)+.16*streak);
+      float grain=sin(theta*5.+r*4.)+.42*streak+.28*cos(theta*23.);
+      diffuseColor.rgb*=.84+.16*r+.105*rings+.24*streak*r;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.015,.013,.007),uFlame*smoothstep(.25,1.3,grain));
+      diffuseColor.rgb+=vec3(.23,.12,.025)*smoothstep(.30,1.48,-grain)*uFlame;
+      diffuseColor.rgb+=vec3(.15,.095,.025)*smoothstep(.91,.96,r)*(1.-smoothstep(.96,1.,r));`);
+  };
+  mat.customProgramCacheKey=()=> 'scute-grain-2';return mat;
+}
+
+// Staggered pigmented scales on the crown and paddles. Thickness, spot size
+// and hue are independent of the camera and derived from the local mesh.
+function scaleMaterial(){
+  const mat=materials('#ffffff',{vertexColors:true,roughness:.62});
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 vSkin;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSkin=position;');
+    shader.fragmentShader='varying vec3 vSkin;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec2 st=vec2(vSkin.x,vSkin.z+vSkin.y*.45)*vec2(7.4,9.5);
+      st+=vec2(.23*sin(st.y*1.5+st.x*.4),.19*sin(st.x*.92+st.y*.5));
+      st.x+=.5*mod(floor(st.y),2.);
+      vec2 tile=floor(st);
+      float pigment=fract(sin(dot(tile,vec2(18.513,63.78)))*4375.87);
+      vec2 f=abs(fract(st)-.5);
+      float distanceToLip=max(f.x*.92+f.y*.30,f.y);
+      float spot=1.-smoothstep(.32,.435,distanceToLip+pigment*.065);
+      float dorsal=smoothstep(-.042,.050,vSkin.y);
+      diffuseColor.rgb*=1.-dorsal*spot*(.24+pigment*.43);
+      diffuseColor.rgb+=vec3(.095,.068,.029)*(1.-spot)*dorsal;`);
+  };mat.customProgramCacheKey=()=> 'paddle-scales-2';return mat;
 }
 function createHardTurtle(species){
   const p=hardPalettes[species],root=new THREE.Group();root.name=species;
-  const bodyMat=materials('#ffffff',{vertexColors:true,roughness:.58}),skinMat=materials('#ffffff',{vertexColors:true,roughness:.72}),belly=materials(p.belly),dark=materials(p.dark);
+  const bodyMat=materials('#ffffff',{vertexColors:true,roughness:.58}),skinMat=scaleMaterial(),belly=materials(p.belly),dark=materials(p.dark);
   const carapace=surface(112,38,(u,v)=>{
     const a=u*TAU,t=v*Math.PI,r=Math.sin(t),z=-Math.cos(t)*1.50;
     const jag=species==='hawksbill'&&z>.05?1+.025*Math.sin(v*25*Math.PI)**6:1;
     return [Math.cos(a)*r*hardWidth(p,z)*jag,.04+Math.sin(a)*r*(Math.sin(a)>0?p.height:.25),z];
   },(pos,u)=>mix(color(p.dark),color(p.belly),Math.max(0,-Math.sin(u*TAU))*.92));
   mesh(root,carapace,bodyMat,'carapace');
-  const shields=new THREE.Group();shields.name='shell-scutes';shields.userData.material=bodyMat;root.add(shields);
-  for(let i=0;i<5;i++)hardScute(shields,p,species,0,-1.10+i*.53,.38,i===0||i===4?.35:.38,i);
+  const shields=new THREE.Group();shields.name='shell-scutes';shields.userData.material=plateMaterial(species);root.add(shields);
+  for(let i=0;i<5;i++)hardScute(shields,p,species,0,i,i);
   for(const side of [-1,1])for(let i=0;i<p.sideCount;i++){
-    const z=-.94+i*(1.88/(p.sideCount-1)),x=side*(.58+.045*Math.sin(i*2));
-    hardScute(shields,p,species,x,z,.47*(species==='hawksbill'?1.08:1),p.sideCount===5?.29:.37,5+(side===1?p.sideCount:0)+i);
+    hardScute(shields,p,species,side,i,5+(side===1?p.sideCount:0)+i);
   }
   // A scalloped marginal band is a single closed loft around the shell.
-  const rim=surface(96,4,(u,v)=>{
-    const a=u*TAU,r=.94+v*.06,z=Math.sin(a)*1.50*r;
-    const serration=species==='hawksbill'&&z>0?1+.033*Math.pow(Math.max(0,Math.sin(a*22)),3):1;
+  const rim=surface(240,6,(u,v)=>{
+    const a=u*TAU,r=.951+v*.062,z=Math.sin(a)*1.50*r;
+    const serration=species==='hawksbill'&&z>0?1+.026*Math.pow(Math.max(0,Math.sin(a*24)),3):1;
     const x=Math.cos(a)*hardWidth(p,z)*r*serration;
-    return [x,.03+.11*Math.sin(v*Math.PI),z];
-  },(pos,u,v)=>mix(color(p.dark),color(p.light),.34+.40*Math.sin(v*Math.PI)+.10*Math.sin(u*TAU*22)));
-  const rimIndex=rim.index.array;for(let i=0;i<rimIndex.length;i+=3)[rimIndex[i+1],rimIndex[i+2]]=[rimIndex[i+2],rimIndex[i+1]];rim.computeVertexNormals();mesh(root,rim,bodyMat,'marginal-scutes');
+    return [x,.04+p.height*Math.sqrt(Math.max(.002,1-r*r))+.012+.015*Math.sin(v*Math.PI),z];
+  },(pos,u,v)=>mix(color(p.dark),color(p.light),.17+.32*v+.38*Math.pow(Math.abs(Math.sin(u*Math.PI*24)),.42)));
+  mesh(root,rim,bodyMat,'marginal-scutes');
   const neck=ellipsoid(root,materials(p.skin),[0,-.01,-1.31],[species==='loggerhead'?.43:.30,.26,.52],'neck');
   const head=new THREE.Group();head.name='head-rig';head.position.set(0,.03,-1.78);root.add(head);
   const skull=surface(56,32,(u,v)=>{
@@ -210,6 +264,8 @@ function createHardTurtle(species){
   for(const side of [-1,1]){
     const eye=new THREE.Group();eye.position.set(side*p.head[0]*.78,.15,-.28);eye.scale.setScalar(1.16);eye.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(side*.86,.09,-.51).normalize());head.add(eye);eyes.push(eye);
     ellipsoid(eye,eyeSkin,[0,0,-.01],[.12,.13,.06]);ellipsoid(eye,eyeMat,[0,0,.025],[.085,.10,.055]);ellipsoid(eye,iris,[0,0,.074],[.054,.064,.013]);ellipsoid(eye,pupil,[0,0,.086],[.035,.049,.008]);ellipsoid(eye,glint,[-.019,.028,.094],[.013,.016,.005]);
+    ellipsoid(eye,glint,[.021,-.020,.094],[.007,.008,.004]);
+    curveMesh(eye,[[-.096,.014,.025],[-.048,.101,.03],[.028,.114,.035],[.092,.054,.025]],.015,eyeSkin,14);
     ellipsoid(head,dark,[side*.09,.10,nose+.06],[.019,.013,.013],'nostril');
   }
   const forehead=new THREE.Group();forehead.name='prefrontal-scales';head.add(forehead);
@@ -218,7 +274,7 @@ function createHardTurtle(species){
   }
   const fins=[],rearFins=[];
   for(const side of [-1,1])for(const rear of [false,true]){
-    const pivot=new THREE.Group();pivot.position.set(side*(rear?.69:.86),-.12,rear?1.10:-.72);pivot.userData.side=side;root.add(pivot);if(rear)pivot.rotation.y=-side*.35;
+    const pivot=new THREE.Group();pivot.position.set(side*(rear?.50:.79),rear?-.08:-.1,rear?.95:-.72);pivot.userData.side=side;root.add(pivot);if(rear)pivot.rotation.y=-side*.35;
     const geometry=finGeometry(side,rear),pos=geometry.attributes.position,col=geometry.attributes.color;
     for(let i=0;i<pos.count;i++){
       const t=Math.abs(pos.getX(i))/(rear?.75:1.93),angle=(i%15)/14*TAU;
@@ -236,17 +292,27 @@ function createHardTurtle(species){
 }
 
 export function animateTurtle(root,time,{slow=false,vx=0,vy=0,bite=0,happy=0}={}){
-  const phase=time*(slow?2.25:2.9),stroke=Math.sin(phase);
+  const {species,head}=root.userData;
+  const cadence=species==='leatherback'?2.35:species==='hawksbill'?3.28:species==='green'?2.82:2.52;
+  const reach=species==='leatherback'?.30:species==='hawksbill'?.23:species==='green'?.26:.22;
+  const phase=time*cadence,stroke=Math.sin(phase);
   for(const fin of root.userData.fins){
-    const side=fin.userData.side;fin.rotation.z=side*(-.10+Math.sin(phase+(slow?side*.35:0))*(slow?.14:.22));fin.rotation.y=side*(.04+Math.cos(phase)*.075);
+    const side=fin.userData.side;
+    const pull=Math.sin(phase+.18*Math.sin(phase)+(slow?side*.35:0));
+    fin.rotation.z=side*(-.095+pull*(slow?.14:reach))-vx*.009;
+    fin.rotation.y=side*(.05+Math.cos(phase)*(species==='green'?.15:.10));
+    fin.rotation.x=.11*Math.sin(phase+.6);
     const geometry=fin.userData.blade.geometry,p=geometry.attributes.position,rest=geometry.userData.rest;
     for(let i=0;i<p.count;i++){const x=rest[i*3],u=Math.abs(x)/1.93;p.setY(i,rest[i*3+1]+Math.sin(phase-.8)*.16*u*u);}
     p.needsUpdate=true;geometry.computeVertexNormals();
   }
   for(const rear of root.userData.rearFins){rear.rotation.z=rear.userData.side*(.05+Math.sin(phase-.9)*.08);rear.rotation.x=vy*.025;}
-  root.userData.head.rotation.set(Math.sin(time*.72)*.023-vy*.008-Math.sin(happy*Math.PI)*.085+(slow?.065:0),-vx*.012,Math.sin(time*.57)*.016);
-  root.userData.jaw.rotation.x=bite>0?-.48*Math.sin(bite/.48*Math.PI):0;
-  const blink=happy>0?Math.sin(Math.min(1,happy)*Math.PI)*.55:Math.pow(Math.max(0,Math.cos(time*.83)),70)*.75;
+  const swallow=bite>0?Math.sin(bite/.48*Math.PI):0;
+  head.rotation.set(Math.sin(time*.72)*.032-vy*.008-Math.sin(happy*Math.PI)*.085+(slow?.065:0)+swallow*.08,
+    -vx*.018+.085*Math.sin(time*.74)+.032*Math.sin(time*1.8),Math.sin(time*.57)*.025);
+  head.position.y=(species==='leatherback'?.05:.03)+stroke*.014+swallow*.02;
+  root.userData.jaw.rotation.x=-.48*swallow-.018*(1+Math.sin(time*1.6));
+  const blink=happy>0?Math.sin(Math.min(1,happy)*Math.PI)*.55:Math.pow(Math.max(0,Math.cos(time*1.21+3)),92)*.91;
   for(const eye of root.userData.eyes)eye.scale.y=1.16*(1-blink);
 }
 

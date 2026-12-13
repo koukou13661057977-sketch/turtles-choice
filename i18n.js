@@ -518,3 +518,66 @@ STRINGS['zh-Hant']={
 Object.assign(STRINGS.zh,{viewResults:'查看成绩',coralLight:'珊瑚之光'});
 Object.assign(STRINGS.en,{viewResults:'View results',coralLight:'Coral Light'});
 Object.assign(STRINGS['zh-Hant'],{viewResults:'查看成績',coralLight:'珊瑚之光'});
+
+Object.assign(STRINGS['zh'],{
+  "legacyBoard": "经典榜",
+  "dailyDesc": "本机今日记录，每种海龟、每档难度各取前十。",
+  "phaseHint1": "海草间的水母会漂移，留意它的方向。",
+  "phaseHint2": "洋流会推着漂浮物横移。",
+  "heroDesc": "找出水母，避开漂来的塑料袋。",
+  "planet": "蓝色星球",
+  "tune": "设置",
+  "aboutTurtle": "认识它",
+  "wake": "轻触屏幕，选一只海龟",
+  "showcase": "珊瑚礁潜游",
+  "demoBoard": "今日前三名",
+  "demoEmpty": "来拿今天的第一分",
+  "demoSwim": "水母，还是塑料袋？",
+  "difficulty_easy": "低",
+  "difficulty_normal": "中",
+  "difficulty_hard": "高"
+});
+
+Object.assign(STRINGS['en'],{
+  "legacyBoard": "Classic",
+  "dailyDesc": "Today on this device · top 10 per turtle and difficulty.",
+  "phaseHint1": "Watch which way the jellies drift in the seagrass.",
+  "phaseHint2": "Watch the current carry things sideways.",
+  "heroDesc": "Catch jellyfish. Dodge the drifting plastic.",
+  "planet": "Blue Planet",
+  "tune": "Settings",
+  "aboutTurtle": "Field notes",
+  "wake": "Tap to pick a turtle",
+  "showcase": "Reef dive",
+  "demoBoard": "Today’s top three",
+  "demoEmpty": "Set the first score today",
+  "demoSwim": "Jellyfish or plastic bag?",
+  "difficulty_easy": "Low",
+  "difficulty_normal": "Medium",
+  "difficulty_hard": "High"
+});
+
+Object.assign(STRINGS['zh-Hant'],{
+  "legacyBoard": "經典榜",
+  "dailyDesc": "本機今日紀錄，每種海龜、每個難度各取前十。",
+  "phaseHint1": "海草間的水母會漂移，留意牠的方向。",
+  "phaseHint2": "洋流會推着漂浮物橫移。",
+  "heroDesc": "找出水母，避開漂來的膠袋。",
+  "planet": "藍色星球",
+  "tune": "設定",
+  "aboutTurtle": "認識牠",
+  "wake": "輕觸螢幕，選一隻海龜",
+  "showcase": "珊瑚礁潛游",
+  "demoBoard": "今日三甲",
+  "demoEmpty": "來拿今天的第一分",
+  "demoSwim": "水母，還是膠袋？",
+  "difficulty_easy": "低",
+  "difficulty_normal": "中",
+  "difficulty_hard": "高"
+});
+Object.assign(STRINGS['zh'],{phaseHint2:'洋流会把你推向两侧，留意方向。',challenge_perfect:'这一程，水母一只没漏！',challengeTip_perfect:'换一只海龟，再试试这一关。'});
+Object.assign(STRINGS['en'],{phaseHint2:'Watch for currents pushing you sideways.',challenge_perfect:'You caught every jellyfish!',challengeTip_perfect:'Try the reef with a different turtle.'});
+Object.assign(STRINGS['zh-Hant'],{phaseHint2:'洋流會把你推向兩側，留意方向。',challenge_perfect:'這一程，水母一隻也沒漏！',challengeTip_perfect:'換一隻海龜，再試試這一關。'});
+STRINGS.zh.challenge_match='再得 {n} 分可追平第 {rank} 名';
+STRINGS.en.challenge_match='{n} more points to match #{rank}';
+STRINGS['zh-Hant'].challenge_match='再拿 {n} 分便能追平第 {rank} 名';

@@ -344,3 +344,164 @@
   .coral-victory #result-eyebrow,
   .coral-victory #result-eyebrow::after { animation: none; }
 }
+
+/* Booth film, driven by the live 3D scene without a scored run. */
+#showreel:not([hidden]){position:fixed;inset:0;width:100%;height:100%;z-index:1500;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:7dvh 6vw;background:linear-gradient(180deg,#032937b5,transparent 36%,transparent 63%,#042833ae);border:none;cursor:pointer;color:white;font-family:inherit;text-align:center;touch-action:manipulation}
+.reel-heading{display:grid;gap:10px;text-shadow:0 2px 20px #042a3eaa}
+.reel-heading small{font:700 12px system-ui;letter-spacing:.38em}
+.reel-heading strong{font-size:clamp(25px,4vw,54px);line-height:1.2}
+.reel-action{font-size:clamp(16px,2vw,26px);background:#fff3c9;color:#143946;font-weight:700;padding:15px 30px;border-radius:50px;box-shadow:0 6px 32px #0b354345}
+#reel-podium:not([hidden]){border-radius:22px;padding:clamp(14px,3vw,34px);min-width:min(78vw,390px);background:#072e3ce8;box-shadow:0 8px 45px #00283c40;font-size:clamp(14px,2vw,22px);color:#ffe39a}
+#reel-list{display:block;white-space:pre-line;color:white;line-height:2;font-variant-numeric:tabular-nums;margin-top:8px}
+body:has(#showreel:not([hidden])) :is(.intro,.site-header,#home,.brand,.top-actions,.scene-caption,.vignette,.home-screen){visibility:hidden}
+@media(max-height:490px){#showreel:not([hidden]){padding:4dvh 3vw}.reel-heading{gap:4px}.reel-action{padding:8px 18px}#reel-podium:not([hidden]){padding:8px 20px;font-size:14px}}
+
+/* Blue Planet · dive desk */
+#planet,.tune summary{cursor:pointer;color:#f4f9ee;font-size:13px;text-decoration:none;white-space:nowrap;list-style:none;padding:9px 13px;border-radius:30px;background:#062f4096}
+#planet:before{content:'◈';margin-right:6px;color:#ffe296}
+.playing #planet,.playing .brand-sub{display:none}
+.tune{position:relative;pointer-events:auto}
+.tune-bar{position:absolute;right:0;top:calc(100% + 8px);display:flex;align-items:center;gap:13px;padding:12px 18px;background:#0e3545f5;border:1px solid #ffffff30;border-radius:16px;box-shadow:0 10px 50px #022a3c45}
+.tune-bar .music-control,.tune-bar #music-volume,.tune-bar .quality-button{display:flex}
+#tune #music-volume{width:90px}
+#board-species{width:auto;max-width:100%;margin:14px 0 0;border:1px solid #ffffff50;border-radius:9px;font-size:14px}
+#home .hero-facts,#desktop-note,.home-bottom .keyboard-hint,#home #difficulty-desc,.difficulty-badge{display:none}
+#home .hero-description{font-size:clamp(15px,1.15vw,20px);margin:14px 0 24px}
+#home .difficulty-options{gap:6px}
+#home .difficulty-options button{padding:10px 6px;font-size:15px;border-radius:10px}
+#home .hero-actions{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px 20px}
+#home .primary-button{min-width:0;width:54%;font-weight:700;border-radius:12px;padding:17px 20px}
+#home .text-button{font-size:13px;color:#ecfaf5}
+#home #booth-btn[aria-pressed=true]{color:#ffe299}
+#home .turtle-picker{background:linear-gradient(110deg,#052f42ed,#104653e8);border:1px solid #ffffff45;box-shadow:0 12px 42px #06243128;border-radius:18px;padding:17px 19px}
+#home .turtle-picker .eyebrow{font-size:12px}
+#home .turtle-options button{font-size:13px;min-height:38px;border-radius:9px}
+#home .turtle-note{margin-top:6px;padding:0;border:none;font-size:14px;color:#ffe6a6}
+#home #turtle-name{display:none}
+#species-info{float:right;max-width:100%;font-size:12px;color:#d2e7ed}
+#species-info[open]{float:none;padding:4px 0}
+#species-info summary{cursor:pointer}
+#species-info .latin{display:block;font-size:12px;font-style:italic;margin-top:8px}
+#home .turtle-note{padding-right:86px}
+#home .turtle-options{margin:12px 0}
+@media(min-width:761px){
+ #home .hero-copy{top:51%;transform:translateY(-50%);max-height:calc(100dvh - 146px);bottom:auto;overflow:auto;scrollbar-width:thin;max-width:435px;width:41%}
+ #home .hero-copy h1{font-size:clamp(45px,7.9dvh,90px);line-height:1.14}
+ #home .turtle-picker{width:min(39vw,446px);bottom:7%;right:6%}
+ #home .field-links{margin-top:16px}
+ .playing:not(.guide-open) .site-header{height:55px}
+ #game-ui .game-top{top:62px;padding:8px 18px;background:linear-gradient(90deg,#052e3ec9,#123f4c88,#052e3ec9);border-radius:28px}
+ #game-ui .timer-row{top:126px}
+ #game-ui .game-bottom{bottom:14px;width:max-content;max-width:90%;left:50%;transform:translateX(-50%);padding:7px 17px;border-radius:24px;gap:26px}
+ #game-ui .journey-track{display:none}
+ #game-ui .streak-display{top:131px}
+ #game-ui .stage-card{top:33%}
+}
+@media(max-width:980px){#home .turtle-options{display:grid;grid-template-columns:1fr 1fr}#home .hero-actions .primary-button{width:100%}}
+@media(max-width:760px){
+ .site-header .brand{display:none}
+ .site-header .header-tools{margin:auto;width:100%;justify-content:center;gap:5px}
+ .site-header .icon-button{width:30px}
+ #planet,.tune summary{font-size:12px;padding:8px}
+ .tune-bar{right:auto;left:-60px}
+ #home.home-screen{display:flex;flex-direction:column;align-items:stretch;padding:82px 5% 28px}
+ #home .hero-copy{display:contents}
+ #home .hero-copy>.eyebrow,#home .hero-description,#home .home-bottom{display:none}
+ #home h1{order:0;margin:0 0 clamp(85px,20vh,230px);font-size:clamp(29px,7vw,42px);line-height:1.1}
+ #home .turtle-picker{order:1;margin:0 0 12px;padding:12px 14px}
+ #home .view-picker{order:2;margin:0 0 8px}
+ #home .difficulty-picker{order:3;margin:0 0 12px}
+ #home .hero-actions{order:4;justify-content:center}
+ #home .field-links{order:5;margin-top:8px}
+ #home .turtle-options{margin:8px 0}
+ #home .hero-actions .primary-button{width:100%;padding:13px 18px}
+ #home .hero-actions #quick-btn{width:auto}
+ #home .text-button{font-size:12px}
+}
+@media(max-width:375px){#planet:before,.header-tools .tool-divider{display:none}#tune .tune-bar{left:-70px}}
+
+@media(max-width:760px){
+ #home .turtle-picker{margin-top:clamp(0px,calc(10dvh - 56px),40px)}
+ #home h1{font-size:clamp(24px,6.9vw,33px)}
+ #home .view-picker,#home .difficulty-picker,#home .hero-actions,#home .field-links{position:relative}
+ #home .turtle-note{padding-right:78px;font-size:13px}
+ #home .turtle-options button{min-height:33px}
+ body:not(.playing) .vignette{background:linear-gradient(180deg,#062535a1,transparent 25%,transparent 36%,#092939d4 68%,#0b3041e0)}
+ .playing .site-header{height:52px;padding-block:6px}
+ #game-ui .game-top{top:56px;padding:5px 10px;display:grid;grid-template-columns:70px minmax(0,1fr) 70px;min-height:48px}
+ #game-ui .status-card{min-width:0;padding:3px 0}
+ #game-ui .stat-label,#game-ui #practice-label{display:none}
+ #game-ui .stage-display{gap:2px}
+ #game-ui #stage-label{font-size:12px;letter-spacing:.04em;line-height:1.2}
+ #game-ui #score-value{font-size:22px}
+ #game-ui .timer-row{top:113px;padding:4px 12px;max-width:93vw}
+ #game-ui .streak-display{top:161px}
+ #game-ui .stage-card{top:auto;bottom:24%;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;text-align:center;padding:9px 13px;background:#082e41dc}
+ #game-ui .stage-card :is(span,strong),#game-ui:has(.stage-card:not([hidden])) .encounter-cue{display:none}
+ #game-ui .stage-card p{margin:0;font-size:13px}
+}
+@media(max-width:760px) and (max-height:745px){
+ #home.home-screen{padding:64px 5% 26px}
+ #home h1{margin-bottom:clamp(85px,18.5vh,155px)}
+ #home .turtle-picker{padding:8px 12px;margin-top:4px;margin-bottom:7px}
+ #home .turtle-picker .eyebrow{display:none}
+ #home .hero-actions .primary-button{padding:11px 18px}
+ #home .turtle-options button{min-height:30px;padding:5px}
+ #home .turtle-options{margin:3px 0}
+ #home .difficulty-options button{padding:6px}
+ #home .view-picker{margin-bottom:4px}
+ #home .difficulty-picker{margin-bottom:7px}
+ .site-header{height:60px}
+}
+
+@media(max-width:380px){
+ #game-ui #stage-num{display:none}
+ #game-ui .game-bottom{max-width:calc(100vw - 178px);right:9px;line-height:1.35;text-align:center}
+ #view-look-touch{font-size:11px}
+ #home .field-links{margin-top:2px}
+}
+@media(max-width:760px) and (max-height:690px){
+ #tutorial-card{padding:10px 12px;max-height:calc(100dvh - 305px)}
+ #tutorial-step{display:none}
+ #tutorial-title{font-size:18px;margin:0 0 5px}
+ #tutorial-key{padding:5px 0 8px}
+ #tutorial-next{padding:9px 13px}
+ #tutorial-skip{margin-left:6px}
+ #game-ui .stage-card{bottom:135px}
+}
+
+/* Landscape phones keep controls on the left and the model above its picker. */
+@media(min-width:561px) and (max-height:530px) and (orientation:landscape){
+ .site-header,.playing .site-header{height:48px;padding:5px 3vw}
+ .site-header .brand,.header-tools .tool-divider,#home .home-bottom,#home .hero-copy>.eyebrow,#home .hero-description,#home .turtle-picker .eyebrow,#home .hero-facts{display:none}
+ .site-header .header-tools{margin-left:auto;gap:4px}
+ #home.home-screen{display:block;padding:0;overflow:hidden}
+ #home .hero-copy{position:absolute;display:block;left:3%;top:50px;transform:none;width:48%;max-width:530px;max-height:calc(100dvh - 54px);overflow:auto;padding:0 7px 6px 0}
+ #home .hero-copy h1{font-size:clamp(21px,6.2dvh,32px);line-height:1.1;margin:0 0 9px}
+ #home h1 br{display:none}
+ #home:lang(en) h1 em{margin-left:.24em}
+ #home .turtle-picker{position:absolute;right:3%;left:auto;bottom:3%;width:43%;margin:0;padding:7px 10px;max-height:calc(100dvh - 56px);overflow:auto}
+ #home .turtle-options{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 0 5px}
+ #home .turtle-options button,#home .difficulty-options button,#home .view-picker button{min-height:31px;padding:5px;font-size:12px}
+ #home .field-links,#home .hero-actions,#home .difficulty-picker,#home .view-picker{margin:0 0 6px;gap:6px}
+ #home .hero-actions .primary-button{padding:10px 14px;min-height:40px;width:100%;font-size:15px}
+ #home .field-links{display:flex;flex-wrap:wrap}
+ #home .text-button,#home .turtle-note{font-size:12px}
+ #game-ui .game-top{top:48px;left:3vw;right:3vw;display:flex;height:40px;padding:5px 12px}
+ #game-ui .status-card{padding:0;min-width:65px}
+ #game-ui #score-value{font-size:21px}
+ #game-ui .stage-display{flex-direction:row}
+ #game-ui .stat-label,#game-ui #practice-label,#game-ui .journey-track{display:none}
+ #game-ui .timer-row{top:96px;max-width:50vw;padding:1px 10px}
+ #game-ui .streak-display{top:92px;padding:6px 9px}
+ #game-ui .stage-card{top:132px;bottom:auto;left:3vw;max-width:30vw;padding:9px 11px;transform:none}
+ #game-ui .stage-card :is(strong,span),#game-ui:has(.stage-card:not([hidden])) .encounter-cue{display:none}
+ #game-ui .stage-card p{font-size:11px;margin:0}
+ #tutorial-card{top:133px;bottom:auto;right:3%;left:auto;width:42%;max-height:calc(100dvh - 146px);overflow:auto;padding:10px 12px;z-index:5}
+ #tutorial-title{font-size:18px;margin:0 0 3px}
+ #tutorial-card p{line-height:1.45;font-size:12px;margin:0 0 6px}
+ #tutorial-step,#game-ui:has(#tutorial-card:not([hidden])) .game-bottom{display:none}
+ #tutorial-key{padding:2px 0 5px;font-size:10px;line-height:1.4}
+ #tutorial-next,#tutorial-skip{width:auto;display:inline-flex;margin:0 5px 0 0;padding:8px 10px;min-height:35px}
+ #game-ui .game-bottom{left:auto;right:3vw;transform:none;max-width:64vw;overflow:hidden}
+}

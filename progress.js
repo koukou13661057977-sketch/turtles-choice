@@ -1,4 +1,6 @@
-// Keep the existing storage key: v4 scores migrate into the normal-difficulty board.
+import {TURTLE_IDS} from './turtles.js?v=2.0.0';
+// Same daily key, separate top tens by difficulty and species. Results
+// from before the traits update stay untagged in the classic leaderboard.
 export const BOARD_KEY='turtle-daily-board-v1';
 export const BOOTH_RETURN_SECONDS=20;
 const DIFFICULTIES=['easy','normal','hard'];
@@ -13,13 +15,23 @@ export function localDay(date=new Date()){
 }
 function cleanEntry(entry){
   if(!entry||typeof entry!=='object'||!validId(entry.id)||!difficulty(entry.difficulty)||
+    (entry.species!==undefined&&!TURTLE_IDS.includes(entry.species))||
     !integer(entry.number,1,MAX_NUMBER)||!integer(entry.score,0,99999)||
     !integer(entry.food,0,9999)||!integer(entry.streak,0,entry.food)||!integer(entry.plastic,0,3))return null;
-  return {id:entry.id,number:entry.number,difficulty:difficulty(entry.difficulty),score:entry.score,streak:entry.streak,food:entry.food,plastic:entry.plastic};
+  return {id:entry.id,number:entry.number,difficulty:difficulty(entry.difficulty),...(entry.species?{species:entry.species}:{}),score:entry.score,streak:entry.streak,food:entry.food,plastic:entry.plastic};
 }
-export function rankedEntries(board,id='normal'){
+export function rankedEntries(board,id='normal',species='classic'){
   const selected=difficulty(id)??'normal';
-  return (Array.isArray(board?.entries)?board.entries:[]).map(cleanEntry).filter(e=>e?.difficulty===selected).sort(compare).slice(0,10);
+  return (Array.isArray(board?.entries)?board.entries:[]).map(cleanEntry).filter(e=>e?.difficulty===selected&&(e.species??'classic')===species).sort(compare).slice(0,10);
+}
+function keepLeaders(entries){
+  const groups=new Map();
+  for(const entry of entries){
+    const key=entry.difficulty+'/'+(entry.species??'classic');
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(entry);
+  }
+  return [...groups.values()].flatMap(group=>group.sort(compare).slice(0,10));
 }
 function normalizeBoard(data,day){
   if(data?.day!==day||!Array.isArray(data.entries))return empty(day);
@@ -28,7 +40,7 @@ function normalizeBoard(data,day){
     const entry=cleanEntry(value);
     if(entry&&!ids.has(entry.id)){ids.add(entry.id);entries.push(entry);}
   }
-  const ranked=DIFFICULTIES.flatMap(id=>rankedEntries({entries},id));
+  const ranked=keepLeaders(entries);
   const seenIds=[...new Set([...(Array.isArray(data.seenIds)?data.seenIds.slice(-MAX_RECEIPTS).filter(validId):[]),...entries.map(e=>e.id)])].slice(-MAX_RECEIPTS);
   const total=Math.max(integer(data.total,0,MAX_NUMBER)?data.total:0,...entries.map(e=>e.number));
   return {day,entries:ranked,total,seenIds};
@@ -43,8 +55,8 @@ export function addResult(board,round,id){
   if(safe.entries.some(e=>e.id===id)||safe.seenIds.includes(id))return board;
   if(safe.total>=MAX_NUMBER)return board;
   const number=safe.total+1;
-  const entry=cleanEntry({id,number,difficulty:round.difficulty,score:round.score,streak:round.bestStreak,food:round.jellies,plastic:round.plastic});
+  const entry=cleanEntry({id,number,difficulty:round.difficulty,species:round.species,score:round.score,streak:round.bestStreak,food:round.jellies,plastic:round.plastic});
   if(!entry)return board;
   const entries=[...safe.entries,entry];
-  return {...safe,total:number,entries:DIFFICULTIES.flatMap(id=>rankedEntries({entries},id)),seenIds:[...safe.seenIds,id].slice(-MAX_RECEIPTS)};
+  return {...safe,total:number,entries:keepLeaders(entries),seenIds:[...safe.seenIds,id].slice(-MAX_RECEIPTS)};
 }
