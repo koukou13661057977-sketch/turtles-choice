@@ -331,7 +331,7 @@ Object.assign(STRINGS.zh,{
   boardSummary:'{difficulty} · 已收录 {n} 条 · 最高 {best} 分',emptyBoard:'这一档今天还没有记录。完成一局，让你的潜游登上榜单。',yourRank:'本难度今日第 {n} 名',outsideBoard:'潜游完成 · 挑战本难度前十',
   journey0:'01 浅滩',journey1:'02 海草',journey2:'03 珊瑚',stage0:'日光浅滩',stage1:'海草长廊',stage2:'珊瑚花园',
   phaseHint0:'先适应水流，观察单个漂浮物的轮廓。',phaseHint1:'漂浮物成对出现，提前选择一条安全路线。',phaseHint2:'种类更丰富，保持观察节奏，完成最后一段旅程。',
-  guideEye:'海洋辨认手册 · 10 类漂浮物',guideIntro:'3 类水母，7 类垃圾。转一转，找出轮廓背后的线索。',
+  guideEye:'海洋辨认手册 · 14 类漂浮物',guideIntro:'5 种水母，9 种垃圾。你能分清吗？',
   name_jelly:'柔伞水母',name_moon:'海月水母',name_compass:'条纹水母',name_bottle:'塑料瓶',name_cup:'透明杯',name_mask:'废弃口罩',
   clue1_moon:'伞内有四组环形纹路',clue2_moon:'伞缘围着一圈短小触须',detail_moon:'这一类游戏模型的伞盘较扁，边缘短触须随收缩摆动。环形纹路与整体脉动共同构成辨认线索。',tip_moon:'在岸边观察水母，不触碰或带走。把散落垃圾放进合适的垃圾桶。',
   clue1_compass:'从中心向外展开的放射纹',clue2_compass:'中央垂着柔软的长口腕',detail_compass:'先观察放射状条纹，再看伞体是否主动收缩。它的长触须很像带子，但会随整个伞体的节律摆动。',tip_compass:'减少一次性包装，避免轻薄塑料和绳带飘入海洋。',
@@ -350,7 +350,7 @@ Object.assign(STRINGS.en,{
   boardSummary:'{difficulty} · {n} records · Best: {best} points',emptyBoard:'No records at this difficulty today. Complete a dive to take your place.',yourRank:'Today at this difficulty: #{n}',outsideBoard:'Dive complete · Aim for this difficulty’s top ten',
   journey0:'01 Shallows',journey1:'02 Seagrass',journey2:'03 Coral',stage0:'Sunlit shallows',stage1:'Seagrass corridor',stage2:'Coral garden',
   phaseHint0:'Get used to the current. Observe one silhouette at a time.',phaseHint1:'Drifters arrive in pairs. Choose a clear route early.',phaseHint2:'More kinds of drifters. Keep looking closely on the final stretch.',
-  guideEye:'OCEAN FIELD GUIDE · 10 DRIFTERS',guideIntro:'3 jellyfish types, 7 kinds of litter. Turn each shape to discover its clues.',
+  guideEye:'OCEAN FIELD GUIDE · 14 DRIFTERS',guideIntro:'Five jellies, nine kinds of litter. Can you tell them apart?',
   name_jelly:'Soft-bell jellyfish',name_moon:'Moon jellyfish',name_compass:'Striped jellyfish',name_bottle:'Plastic bottle',name_cup:'Clear cup',name_mask:'Discarded mask',
   clue1_moon:'Four ring-like markings inside the bell',clue2_moon:'A short, fine fringe around the bell',detail_moon:'This stylized model has a flatter bell and short fringe tentacles. Look for both the inner rings and the rhythm of the whole animal.',tip_moon:'Observe from the shore without touching or collecting jellyfish. Put loose litter in an appropriate bin.',
   clue1_compass:'Radial stripes running out from the centre',clue2_compass:'Long, soft oral arms beneath the centre',detail_compass:'Find the radial markings, then watch the bell actively contract. Its long tentacles can look like ribbons but follow the bell’s rhythm.',tip_compass:'Reduce disposable packaging and keep thin plastic and loose ribbons out of the ocean.',
@@ -449,7 +449,7 @@ STRINGS['zh-Hant']={
   boothKeys:'Enter／R 下一位 · Esc 暫停',boothIdle:'等待下一位海洋觀察員',
   combo:'連續選對 {n} 次 · 額外 +10',streak:'連續選對',bestStreak:'最佳連續紀錄',bonusPoints:'連續獎勵',
   comboHint:'連吃 5 隻水母，額外加 10 分',swallowed:'吃下了！',streakUnit:'次',
-  guideEye:'海洋辨認手冊 · 10 類漂浮物',guideIntro:'3 類水母，7 類垃圾。轉動模型，看看哪裏不同。',
+  guideEye:'海洋辨認手冊 · 14 類漂浮物',guideIntro:'5 種水母，9 種垃圾。你分得清嗎？',
   close:'返回',rotateHint:'拖動或按方向鍵旋轉',variant:'形態 {n}／3',nextVariant:'換一種形態',
   resetView:'重設視角',guideControls:'旋轉觀察模型',clue:'觀察點',foodLabel:'海龜的食物',trashLabel:'海洋垃圾',
   name_jelly:'柔傘水母',name_moon:'海月水母',name_compass:'條紋水母',name_bag:'膠袋',name_balloon:'氣球',
@@ -581,3 +581,37 @@ Object.assign(STRINGS['zh-Hant'],{phaseHint2:'洋流會把你推向兩側，留�
 STRINGS.zh.challenge_match='再得 {n} 分可追平第 {rank} 名';
 STRINGS.en.challenge_match='{n} more points to match #{rank}';
 STRINGS['zh-Hant'].challenge_match='再拿 {n} 分便能追平第 {rank} 名';
+
+Object.assign(STRINGS.zh,{
+  name_flowerHat:'花笠水母',clue1_flowerHat:'伞面有一圈花瓣纹',clue2_flowerHat:'彩色触手末端打着卷',
+  detail_flowerHat:'像一顶小花帽。留意伞边，触手一卷一伸，整顶帽子也跟着起伏。',tip_flowerHat:'在海滩上看到水母，隔一段距离看看就好。',
+  name_friedEgg:'煎蛋水母',clue1_friedEgg:'中央鼓起一颗金黄的球',clue2_friedEgg:'伞下有一簇簇紫色小圆头',
+  detail_friedEgg:'从上面看，像一颗荷包蛋。转到侧面，看看“蛋黄”下面藏了什么。',tip_friedEgg:'去海边野餐，记得收好餐盒和盖子。',
+  name_wrapper:'糖果包装',clue1_wrapper:'两头拧得紧紧的',clue2_wrapper:'封口压着一排细纹',
+  detail_wrapper:'两边的薄膜像小翅膀。风一吹就飘起来，进了海也不会自己游。',tip_wrapper:'吃完糖，把糖纸塞进口袋，找到垃圾桶再丢。',
+  name_sixPack:'六连塑料环',clue1_sixPack:'六个圈排成两行',clue2_sixPack:'边上有一段扯开的塑料',
+  detail_sixPack:'这些圈原本套着饮料罐。空罐拿走了，留下的圈却可能套住海龟的鳍。',tip_sixPack:'买饮料时，可以选纸盒包装或单罐。',
+  bad_wrapper:'误食糖果包装 · −1 ♥',bad_sixPack:'误食塑料环 · −1 ♥'
+});
+Object.assign(STRINGS['zh-Hant'],{
+  name_flowerHat:'花笠水母',clue1_flowerHat:'傘面有一圈花瓣紋',clue2_flowerHat:'彩色觸手末端捲起來',
+  detail_flowerHat:'像一頂小花帽。留意傘邊，觸手一捲一伸，整頂帽子也跟着起伏。',tip_flowerHat:'在沙灘看見水母，遠遠欣賞就好。',
+  name_friedEgg:'煎蛋水母',clue1_friedEgg:'中央鼓起一個金黃色的球',clue2_friedEgg:'傘下有一簇簇紫色小圓頭',
+  detail_friedEgg:'從上面看，像一隻荷包蛋。轉到側面，看看「蛋黃」下面藏了甚麼。',tip_friedEgg:'去海邊野餐，記得收好餐盒和蓋子。',
+  name_wrapper:'糖紙',clue1_wrapper:'兩端扭得緊緊的',clue2_wrapper:'封口壓着一排細紋',
+  detail_wrapper:'兩邊的膠膜像小翅膀。風一吹就飄起來，掉進海裏卻不會自己游。',tip_wrapper:'吃完糖，把糖紙放進口袋，找到垃圾桶再丟。',
+  name_sixPack:'六連膠圈',clue1_sixPack:'六個圈排成兩行',clue2_sixPack:'旁邊有一截撕開的膠片',
+  detail_sixPack:'這些圈本來套着飲品罐。拿走空罐後，留下的膠圈卻可能套住海龜的鰭。',tip_sixPack:'買飲品時，可以選紙盒包裝或單罐。',
+  bad_wrapper:'誤吃糖紙 · −1 ♥',bad_sixPack:'誤吃膠圈 · −1 ♥'
+});
+Object.assign(STRINGS.en,{
+  name_flowerHat:'Flower hat jelly',clue1_flowerHat:'Petal shapes on the bell',clue2_flowerHat:'Colourful tentacles with curly tips',
+  detail_flowerHat:'Watch the brim of this little hat. The tips curl and stretch as the bell pulses.',tip_flowerHat:'Give jellyfish plenty of space on the beach.',
+  name_friedEgg:'Fried egg jelly',clue1_friedEgg:'A golden bump in the middle',clue2_friedEgg:'Tiny purple knobs in bunches',
+  detail_friedEgg:'It looks like a fried egg from above. Turn it sideways to see what’s hiding under the yolk.',tip_friedEgg:'After a beach picnic, take your lunch box and its lid home.',
+  name_wrapper:'Candy wrapper',clue1_wrapper:'Both ends are twisted tight',clue2_wrapper:'Tiny ridges along the seal',
+  detail_wrapper:'The ends look like little wings. The wrapper flutters in the current but never takes a stroke.',tip_wrapper:'Slip the wrapper into a pocket until you find a bin.',
+  name_sixPack:'Six-pack rings',clue1_sixPack:'Six loops in two rows',clue2_sixPack:'A torn strip at the edge',
+  detail_sixPack:'These rings once held drink cans together. An empty loop can trap a turtle’s flipper.',tip_sixPack:'Look for cans in cardboard packs or buy them one at a time.',
+  bad_wrapper:'Swallowed a wrapper · −1 ♥',bad_sixPack:'Swallowed plastic rings · −1 ♥'
+});

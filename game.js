@@ -1,16 +1,16 @@
-import {OceanWorld} from './world.js?v=2.0.0';
-import {DURATION,DIFFICULTIES,difficultyConfig,TRASH_TYPES,newRound,startRound,tickRound,collectNearby,advanceTargets,stageSpeed,reviewType,tide,steer,slowDuration} from './rules.js?v=2.0.0';
-import {OceanMusic} from './music.js?v=2.0.0';
-import {STRINGS} from './i18n.js?v=2.0.0';
-import {BOARD_KEY,BOOTH_RETURN_SECONDS,localDay,readBoard,addResult,rankedEntries} from './progress.js?v=2.0.0';
+import {OceanWorld} from './world.js?v=3.1.0';
+import {DURATION,DIFFICULTIES,difficultyConfig,TRASH_TYPES,newRound,startRound,tickRound,collectNearby,advanceTargets,stageSpeed,reviewType,tide,steer,slowDuration} from './rules.js?v=3.1.0';
+import {OceanMusic} from './music.js?v=3.1.0';
+import {STRINGS} from './i18n.js?v=3.1.0';
+import {BOARD_KEY,BOOTH_RETURN_SECONDS,localDay,readBoard,addResult,rankedEntries} from './progress.js?v=3.1.0';
 
-import {FOOD_TYPES,isFood} from './catalog.js?v=2.0.0';
+import {FOOD_TYPES,isFood} from './catalog.js?v=3.1.0';
 
-import {TURTLE_IDS,turtleConfig,TURTLE_GAME_NOTE} from './turtles.js?v=2.0.0';
-import {planEncounter} from './encounters.js?v=2.0.0';
-import {nextChallenge} from './debrief.js?v=2.0.0';
-import {createPerformanceMonitor} from './performance.js?v=2.0.0';
-import {VICTORY_SECONDS,VICTORY_REDUCED_SECONDS,SPECIAL_VICTORY_SECONDS} from './victory.js?v=2.0.0';
+import {TURTLE_IDS,turtleConfig,TURTLE_GAME_NOTE} from './turtles.js?v=3.1.0';
+import {planEncounter} from './encounters.js?v=3.1.0';
+import {nextChallenge} from './debrief.js?v=3.1.0';
+import {createPerformanceMonitor} from './performance.js?v=3.1.0';
+import {VICTORY_SECONDS,VICTORY_REDUCED_SECONDS,SPECIAL_VICTORY_SECONDS} from './victory.js?v=3.1.0';
 
 const CORAL_LIGHT_SCORE=450;
 const CORAL_REVEAL_SECONDS=8.25;
@@ -58,7 +58,7 @@ function initAudio(){
     const noise=audioContext.createBufferSource();noise.buffer=buffer;noise.loop=true;const filter=audioContext.createBiquadFilter();filter.type='lowpass';filter.frequency.value=380;noise.connect(filter);filter.connect(ambience);noise.start();audioLevel();
   }catch{soundEnabled=false;}
 }
-function audioLevel(){const muted=reelStart!==null||document.hidden||['paused','guide','board','error'].includes(mode);if(master)master.gain.setTargetAtTime(soundEnabled&&!muted?.32:0,audioContext.currentTime,.15);music?.setState({enabled:musicEnabled&&soundEnabled,paused:muted,volume:musicVolume});}
+function audioLevel(){const muted=reelStart!==null||document.hidden||['paused','guide','board','error'].includes(mode);if(master)master.gain.setTargetAtTime(soundEnabled&&!muted?.32:0,audioContext.currentTime,.15);music?.setState({enabled:musicEnabled&&soundEnabled,paused:muted,volume:musicVolume,finale:mode==='victory'&&victory?.special&&!victory?.reduced});}
 function tone(f,duration=.17,delay=0,end=f){if(!audioContext||!soundEnabled)return;const at=audioContext.currentTime+delay,o=audioContext.createOscillator(),g=audioContext.createGain();o.type='sine';o.frequency.setValueAtTime(f,at);o.frequency.exponentialRampToValueAtTime(Math.max(20,end),at+duration);g.gain.setValueAtTime(.001,at);g.gain.exponentialRampToValueAtTime(.19,at+.015);g.gain.exponentialRampToValueAtTime(.001,at+duration);o.connect(g);g.connect(master);o.start(at);o.stop(at+duration+.02);o.onended=()=>{o.disconnect();g.disconnect();};}
 function playGood(bonus=0){
   music?.duck(bonus ? .8 : .43);
@@ -184,7 +184,8 @@ function finish(){
     mode='victory';world.clearTargets();world.setMode('victory');screens();
     $('victory-results').focus({preventScroll:true});
     music?.duck(.45);
-    tone(523,.27);tone(659,.27,.15);
+    if(victory.special&&!victory.reduced)tone(510,.19,.09,1285);
+    else {tone(523,.27);tone(659,.27,.15);}
     return;
   }
   music?.duck(.4);
@@ -202,19 +203,12 @@ function advanceVictory(dt){
   victory.elapsed+=Math.min(dt,.1);
   if(victory.reduced)return;
   if(victory.special){
-    if(previous<2.3&&victory.elapsed>=2.3){
-      music?.duck(.62);
-      tone(523,.28,0,659);tone(784,.38,.16,988);
-    }
-    if(previous<6.6&&victory.elapsed>=6.6){
-      music?.duck(.9);
-      tone(659,.31);tone(880,.34,.14);tone(1175,.48,.27);
-    }
-    if(previous<CORAL_REVEAL_SECONDS&&victory.elapsed>=CORAL_REVEAL_SECONDS){
-      updateCoralReveal();
-      music?.duck(1.45);
-      tone(784,.27);tone(988,.27,.15);tone(1175,.32,.30);tone(1568,.65,.47);
-    }
+    music?.finale?.(previous,victory.elapsed);
+    if(previous<1.86&&victory.elapsed>=1.86)tone(335,.29,0,699);
+    if(previous<3.62&&victory.elapsed>=3.62)tone(493,.17,.04,992);
+    if(previous<5.48&&victory.elapsed>=5.48)tone(392,.64,0,523);
+    if(previous<CORAL_REVEAL_SECONDS&&victory.elapsed>=CORAL_REVEAL_SECONDS)updateCoralReveal();
+    if(previous<9.52&&victory.elapsed>=9.52)tone(1046,.32,0,1568);
     return;
   }
   if(previous<.4&&victory.elapsed>=.4)tone(784,.48,0,988);
@@ -291,7 +285,7 @@ function renderGuideText(){
   document.querySelectorAll('[data-guide-type]').forEach(b=>{b.textContent=tr(`name_${b.dataset.guideType}`);b.setAttribute('aria-pressed',String(b.dataset.guideType===guideType));});
   $('guide-kind').textContent=tr(isFood(guideType)?'foodLabel':'trashLabel');$('guide-title').textContent=tr(`name_${guideType}`);$('guide-clue-1').textContent=tr(`clue1_${guideType}`);$('guide-clue-2').textContent=tr(`clue2_${guideType}`);$('guide-detail').textContent=tr(`detail_${guideType}`);$('guide-tip').textContent=tr(`tip_${guideType}`);$('guide-variant').textContent=tr('variant',{n:guideVariant+1});layoutDirty=true;
 }
-function chooseGuide(type,variant=0){guideType=type;guideVariant=variant;world.setGuide(type,variant);renderGuideText();}
+function chooseGuide(type,variant=0){guideType=type;guideVariant=variant;world.setGuide(type,variant);renderGuideText();renderElapsed=1/30;}
 function openBoard(){if(!openPanel('board'))return;boardDifficulty=panelReturn==='results'?round.difficulty:selectedDifficulty;boardSpecies=panelReturn==='results'?round.species:selectedTurtle;renderBoard();$('board-close-btn').focus({preventScroll:true});}
 function renderBoard(){
   const b=currentBoard();$('board-date').textContent=tr('boardDate',{date:b.day});$('board-body').replaceChildren();
@@ -494,7 +488,7 @@ function attract(now){
  const wave=Math.floor(t/3),sign=wave%2?1:-1,phase=t%3;
  if(wave!==reelWave){
   world.clearTargets();reelWave=wave;
-  world.spawn(['moon','jelly','compass'][wave%3],lane*sign,.15,-13,.96,0);
+  world.spawn(FOOD_TYPES[(wave+1)%FOOD_TYPES.length],lane*sign,.15,-13,.96,0);
   world.spawn(wave%2?'bag':'film',-Math.max(1.45,lane)*sign,.3,-15,.98,1);
  }
  for(const item of world.targets){

@@ -1,3 +1,10 @@
+// Each bar starts on a cut. The game clock pauses the score along with the camera.
+const CORAL_SCORE=[
+  [1.87,48,[72,79,84]], [2.64,45,[69,72,76,79,81]], [3.61,41,[65,69,72,77,81,84]],
+  [4.57,43,[67,71,74,79,83,86]], [5.48,48,[72,76,79,84,88]],
+  [6.57,45,[69,72,76,81]], [7.39,41,[77,81,84,88,86,84]], [8.35,43,[71,74,79,83]],
+  [9.08,48,[72,76,79,84,91]]
+];
 // An original 108 BPM tune for mallets, plucked strings and soft wood taps.
 export const EIGHTH_SECONDS=60/108/2;
 const BARS=[
@@ -58,7 +65,8 @@ export class OceanMusic {
     this.enabled=true;this.paused=false;this.volume=.65;this.step=0;this.nextTime=context.currentTime+.12;
     this.timer=setInterval(()=>this.schedule(),50);
   }
-  setState({enabled,paused,volume}){
+  setState({enabled,paused,volume,finale=false}){
+    this.playingFinale=finale;
     const previouslyAudible=this.enabled&&!this.paused;
     this.enabled=enabled;this.paused=paused;this.volume=volume;
     const audible=enabled&&!paused;
@@ -100,7 +108,20 @@ export class OceanMusic {
       overtone.onended=()=>{overtone.disconnect();strike.disconnect();};
     }
   }
+  finale(previous,elapsed){
+    if(!this.playingFinale||!this.enabled||this.paused||this.context.state!=='running')return;
+    for(const [beat,root,chord] of CORAL_SCORE){
+      if(previous>=beat||elapsed<beat)continue;
+      const now=this.context.currentTime;
+      this.note({midi:root,duration:1.14,voice:'bass',gain:.097},now);
+      chord.forEach((midi,i)=>{
+        if(i<3)this.note({midi:midi-12,duration:1.32,voice:'pad',gain:.039},now);
+        this.note({midi,duration:.57,voice:i%2?'pluck':'bell',gain:.107},now+i*.146);
+      });
+    }
+  }
   schedule(){
+    if(this.playingFinale)return;
     if(!this.enabled||this.paused||this.context.state!=='running')return;
     if(this.nextTime<this.context.currentTime-.2)this.nextTime=this.context.currentTime+.05;
     while(this.nextTime<this.context.currentTime+.18){

@@ -1,6 +1,6 @@
-import {difficultyConfig,reviewType} from './rules.js?v=2.0.0';
-import {rankedEntries} from './progress.js?v=2.0.0';
-import {TRASH_TYPES} from './catalog.js?v=2.0.0';
+import {difficultyConfig,reviewType} from './rules.js?v=3.1.0';
+import {rankedEntries} from './progress.js?v=3.1.0';
+import {TRASH_TYPES} from './catalog.js?v=3.1.0';
 
 // Reachable food totals include the opening jellyfish and exclude the final
 // waves still far offshore at 120 s. Checked by full controller runs.

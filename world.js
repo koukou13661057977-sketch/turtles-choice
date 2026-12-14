@@ -1,14 +1,19 @@
 import * as THREE from './vendor/three.module.js';
-import {ABSORB_RADIUS,MOUTH_Z} from './rules.js?v=2.0.0';
-import {isFood} from './catalog.js?v=1.7.0';
-import {createTurtleModel,createTargetModels,createDistantTurtle,animateTurtle,animateJelly} from './models.js?v=2.0.0';
-import {makeShallows,makeSeagrassBank,makeCoralGarden,makeSand,makeWaterSurface,makeLightShafts,makeParticles,makeFish,makeOutcrops} from './habitat.js?v=2.0.0';
-import {VICTORY_SECONDS,SPECIAL_VICTORY_SECONDS,victoryPose,coralVictoryPose,createVictoryBubbles,createVictoryLight,createCoralCelebration} from './victory.js?v=2.0.0';
-export {createTargetModels} from './models.js?v=2.0.0';
+import {ABSORB_RADIUS,MOUTH_Z} from './rules.js?v=3.1.0';
+import {isFood} from './catalog.js?v=3.1.0';
+import {createTurtleModel,createTargetModels,createDistantTurtle,animateTurtle,animateJelly} from './models.js?v=3.1.0';
+import {makeShallows,makeSeagrassBank,makeCoralGarden,makeSand,makeWaterSurface,makeLightShafts,makeParticles,makeFish,makeOutcrops,makeReefPassage} from './habitat.js?v=3.1.0';
+import {VICTORY_SECONDS,SPECIAL_VICTORY_SECONDS,victoryPose,coralVictoryPose,createVictoryBubbles,createVictoryLight,createCoralCelebration,createVictoryStage} from './victory.js?v=3.1.0';
+export {createTargetModels} from './models.js?v=3.1.0';
+
+const flatPlastic=new Set(['bag','film','mask','glove','wrapper','sixPack']);
+
 
 const C=THREE;
 const clamp=C.MathUtils.clamp;
 const smooth=(a,b,t)=>C.MathUtils.lerp(a,b,1-Math.exp(-t));
+const GAME_LAYER=0,VICTORY_LAYER=1;
+const shareWithVictory=object=>object.traverse(child=>child.layers.enable(VICTORY_LAYER));
 
 export class OceanWorld {
   constructor(container){
@@ -27,9 +32,9 @@ export class OceanWorld {
     this.mode='home';this.time=0;this.homeBlend=1;this.targets=[];this.nextId=1;this.biteTime=0;
     this.timeUniform={value:0};this.scrollUniform={value:0};
     this.variants=[createTargetModels(0),createTargetModels(1),createTargetModels(2)];this.targetModels=this.variants[0];this.decor=[];this.clusters=[];
-    this.palette=['#268eaa','#155e5e','#235ba5'].map(c=>new C.Color(c));this.waterColour=this.palette[0].clone();this.happyTime=0;
+    this.palette=['#1083ad','#0c6166','#124688'].map(c=>new C.Color(c));this.waterColour=this.palette[0].clone();this.happyTime=0;
     this.sand=makeSand(this.timeUniform,this.scrollUniform);this.scene.add(this.sand);
-    this.sandPalette=['#dbca9a','#688959','#938fac'].map(c=>new C.Color(c));
+    this.sandPalette=['#ead095','#648257','#8288ae'].map(c=>new C.Color(c));
     this.surface=makeWaterSurface(this.timeUniform);this.scene.add(this.surface);
     this.rays=makeLightShafts(this.timeUniform);this.scene.add(this.rays);
     this.biomes=[];this.biomeWeights=[1,0,0];
@@ -45,6 +50,7 @@ export class OceanWorld {
       biome.visible=stage===0;this.scene.add(biome);this.biomes.push(biome);
     }
     this.ridge=makeOutcrops();this.scene.add(this.ridge);
+    this.passage=makeReefPassage(this.scene,this.timeUniform,this.scrollUniform);
     this.particles=makeParticles();this.scene.add(this.particles);
     this.victoryBubbles=createVictoryBubbles();this.scene.add(this.victoryBubbles.mesh);
     this.coralCelebration=createCoralCelebration();this.scene.add(this.coralCelebration.mesh);
@@ -53,8 +59,16 @@ export class OceanWorld {
     this.victoryFill.position.set(8,11,6);this.scene.add(this.victoryFill);
     this.coralRim=new C.DirectionalLight('#f1a0ad',0);
     this.coralRim.position.set(-6,12,-7);this.scene.add(this.coralRim);
-    this.coralWater=new C.Color('#5f6e91');
-    this.coralHighlight=new C.Color('#78b3ab');
+    // Only the player and lights cross over. Even an object spawned in the
+    // last simulation tick is excluded from the entire orbit and portrait.
+    this.victoryStage=createVictoryStage(this.passage.arches[0]);
+    this.scene.add(this.victoryStage.mesh);
+    for(const object of [ambient,sun,rim,bounce,this.victoryFill,this.coralRim,this.turtle])shareWithVictory(object);
+    for(const object of [this.victoryStage.mesh,this.coralCelebration.mesh,this.victoryBubbles.mesh,this.victoryGlow]){
+      object.traverse(child=>child.layers.set(VICTORY_LAYER));
+    }
+    this.coralWater=new C.Color('#073775');
+    this.coralHighlight=new C.Color('#186383');
     this.victoryStart=null;this.victoryEnd=null;
     this.fish=makeFish(this.timeUniform);this.scene.add(this.fish);this.fishDummy=new C.Object3D();
     this.distantTurtles=[createDistantTurtle(),createDistantTurtle()];this.distantTurtles.forEach(t=>this.scene.add(t));
@@ -215,6 +229,7 @@ export class OceanWorld {
     if(id===this.turtleSpecies)return this.turtle;
     if(!this.turtleCache.has(id))this.turtleCache.set(id,createTurtleModel(id));
     const previous=this.turtle,next=this.turtleCache.get(id);
+    shareWithVictory(next);
     next.position.copy(previous.position);next.rotation.copy(previous.rotation);next.scale.copy(previous.scale);
     this.scene.remove(previous);this.scene.add(next);this.turtle=next;this.turtleSpecies=id;this.mainFrameValid=false;return next;
   }
@@ -252,7 +267,9 @@ export class OceanWorld {
   mouth(player){return {x:player.x,y:player.y+.05,z:MOUTH_Z};}
   aim(target){this.aimed=target;}
   updateVictory(victory,player,pose){
+    this.camera.layers.set(pose?VICTORY_LAYER:GAME_LAYER);
     if(!pose){
+      this.victoryStage.mesh.visible=false;
       this.victoryGlow.visible=false;
       this.victoryFill.intensity=0;
       this.coralRim.intensity=0;
@@ -268,14 +285,27 @@ export class OceanWorld {
     this.turtle.rotation.set(pose.pitch,pose.yaw,pose.roll);
     this.turtle.scale.setScalar(pose.scale*bannerScale);
 
-    const {head,jaw,fins,eyes}=this.turtle.userData;
+    const {head,jaw,fins,eyes,species}=this.turtle.userData;
+    const stroke=special&&!reduced?C.MathUtils.smoothstep(elapsed,4.9,5.48)*(1-C.MathUtils.smoothstep(elapsed,7.15,7.95)):0;
+    const beat=Math.sin((elapsed-5.4)*Math.PI-.41);
+    const bow=special&&!reduced?C.MathUtils.smoothstep(elapsed,6.32,6.98)*(1-C.MathUtils.smoothstep(elapsed,7.01,7.45)):0;
+    head.rotation.x+=.18*bow;
     head.rotation.y+=(special?.07:.14)*pose.gesture;
     head.rotation.x-=(special?.205:.08)*pose.gesture;
     jaw.rotation.x=-(special?.055:.12)*pose.gesture;
-    for(const eye of eyes)eye.scale.y=C.MathUtils.lerp(eye.scale.y,1.16,pose.gesture);
+    const blink=special&&!reduced?C.MathUtils.smoothstep(elapsed,9.43,9.55)*(1-C.MathUtils.smoothstep(elapsed,9.55,9.72)):0;
+    for(const eye of eyes)eye.scale.y=C.MathUtils.lerp(eye.scale.y,1.16-.99*blink,pose.gesture);
+    // A two-second stroke answers the school. Each turtle has its own final salute.
+    if(special){
+      const bank=species==='green'?.09:species==='hawksbill'?-.083:species==='loggerhead'?.04:0;
+      this.turtle.rotation.z+=bank*pose.gesture;
+      if(species==='loggerhead')head.rotation.y+=.126*pose.gesture;
+    }
     for(const fin of fins){
       const side=fin.userData.side;
-      const raise=special?(side<0?.73:.69):(side<0?.38+.30*pose.wave:.13);
+      const accent=special&&species==='hawksbill'&&side===1?.26:special&&species==='green'&&side===-1?.22:special&&species==='leatherback'?.09:0;
+      const raise=special?(side<0?.73:.69)+accent:(side<0?.38+.30*pose.wave:.13);
+      if(stroke)fin.rotation.z=C.MathUtils.lerp(fin.rotation.z,side*(-.04+.32*beat),stroke);
       const spread=special?-.18:side<0?-.14:.06;
       fin.rotation.z=C.MathUtils.lerp(fin.rotation.z+(special?side*.13*pose.wave:0),side*raise,pose.gesture);
       fin.rotation.y=C.MathUtils.lerp(fin.rotation.y,side*spread,pose.gesture);
@@ -291,6 +321,7 @@ export class OceanWorld {
       focusY=pose.cameraY+distance*Math.tan(tilt);
     }
     this.camera.lookAt(pose.x,focusY,pose.z);
+    this.victoryStage.update(victory,this.camera,this.turtle,this.highQuality&&!this.adaptiveQuality);
     this.victoryGlow.visible=pose.light>0;
     this.victoryGlow.position.set(pose.x-3,11.95,pose.z-(special?1.2:4));
     this.victoryGlow.material.uniforms.uLight.value=pose.light;
@@ -303,7 +334,7 @@ export class OceanWorld {
       this.scene.fog.color.copy(this.scene.background);
     }
     this.victoryBubbles.update(elapsed,special||reduced||elapsed>=VICTORY_SECONDS?null:player);
-    this.coralCelebration.update(elapsed,special?player:null,reduced,bannerScale);
+    this.coralCelebration.update(elapsed,special?player:null,reduced,bannerScale,this.camera,this.turtle,this.highQuality&&!this.adaptiveQuality);
   }
   update(dt,model){
     if(this.guideEnabled){this.renderGuide(model.guideRect,dt);return;}
@@ -354,12 +385,15 @@ export class OceanWorld {
     for(let i=0;i<this.biomes.length;i++){
       const biome=this.biomes[i],weight=this.biomeWeights[i]=smooth(this.biomeWeights[i],i===stage?1:0,tdt*1.95);
       biome.visible=weight>.015;biome.position.y=-4.22-(1-weight)*1.55;
-      biome.scale.y=(.12+weight*.88)*[1,1.18,1.28][i];
-      for(const bank of biome.children){bank.position.z+=scroll*tdt;if(bank.position.z>21)bank.position.z-=109.2;}
+      biome.scale.y=(.12+weight*.88)*[1,1.44,1.28][i];
+      for(const bank of biome.children){
+        bank.position.z+=scroll*tdt;if(bank.position.z>21)bank.position.z-=109.2;
+      }
     }
     this.ridge.scale.y=.49+this.biomeWeights[1]*.25+this.biomeWeights[2]*.26;
     this.ridge.position.y=-4.22;
     this.scrollUniform.value-=scroll*tdt;
+    this.passage.update(this.biomeWeights,this.highQuality&&!this.adaptiveQuality,victory?.special?(victory.reduced?SPECIAL_VICTORY_SECONDS:victory.elapsed):-1);
     const current=model.player.current??0;
     const particles=this.particles.geometry.attributes.position;
     for(let i=0;this.particles.visible&&i<particles.count;i++){
@@ -369,18 +403,20 @@ export class OceanWorld {
       if(z>15)z=-88;if(y>13)y=-4;particles.setZ(i,z);particles.setY(i,y);
     }if(this.particles.visible)particles.needsUpdate=true;
     const dummy=this.fishDummy;
+    this.fish.visible=!pose;
+    this.surface.visible=this.highQuality&&!pose;
     for(let i=0;i<this.fish.count;i++){
       const side=i%2?1:-1;
-      const phase=i*1.272+t*.47;
-      const z=(i*.98+45-this.scrollUniform.value*.67)%56-40;
-      // Close shoals split around the swimmer and stay clear of the capture cone.
-      const split=C.MathUtils.smoothstep(z,-15,.5);
-      const x=side*(3.6+Math.sin(phase)*1.41+(i%3)*.45+split*2.4);
+      const school=Math.floor(i/2)%3,member=Math.floor(i/6),phase=school*2.51+side*1.4+t*.53;
+      const z=(25+school*19+member*.96+side*6.6+Math.sin(i*2.32)-this.scrollUniform.value*.67)%57-44;
+      // Tight schools peel around the animal, outside the feeding lane.
+      const split=C.MathUtils.smoothstep(z,-17,-2);
+      const x=side*(3.44+Math.sin(phase)*.87+Math.cos(i*1.72)*.56+split*1.76);
       const flight=1-C.MathUtils.smoothstep(Math.hypot(x-model.player.x,z-1),2,8);
-      dummy.position.set(x+side*flight*2.1,2.55+.46*Math.sin(i*.89)+Math.sin(phase*.61)*.76+flight, z);
-      dummy.rotation.y=(side===1?0:Math.PI)+side*(.49+Math.sin(phase)*.31-.43*flight);
+      dummy.position.set(x+side*flight*.62,1.55+.48*Math.sin(i*.89)+Math.sin(phase*.75)*.73+.39*school+flight, z);
+      dummy.rotation.y=(side===1?0:Math.PI)+side*(.47+Math.sin(phase)*.28-.36*flight);
       dummy.rotation.z=.07*Math.sin(t*2+i)+flight*.27;
-      dummy.scale.setScalar(.58+(i%3)*.09);dummy.updateMatrix();this.fish.setMatrixAt(i,dummy.matrix);
+      dummy.scale.setScalar(.8+(i%3)*.12);dummy.updateMatrix();this.fish.setMatrixAt(i,dummy.matrix);
     }this.fish.instanceMatrix.needsUpdate=true;
     this.distantTurtles.forEach((turtle,i)=>{
       const phase=t*.045+i*2.5;turtle.visible=this.highQuality||i===0;turtle.position.set(Math.sin(phase)*(13+i*2),4.5+i*.8,-42-i*15+Math.cos(phase)*5);turtle.scale.setScalar(.72+i*.12);turtle.rotation.y=-Math.PI/2+Math.cos(phase)*.25;
@@ -403,7 +439,9 @@ export class OceanWorld {
         let fringe=0;for(const child of target.mesh.children)if(child.name==='tendril'){child.visible=fringe>=24||target.z>(this.highQuality?-22:-10)||fringe%2===0;fringe++;}
       }
       else{
-        target.mesh.rotation.set(Math.sin(t*.6+target.phase)*.10,Math.sin(t*.48+target.phase)*.35+target.phase,Math.sin(t*.68+target.phase)*.15);
+        // Keep thin silhouettes readable even when their initial drift is edge-on.
+        const yaw=flatPlastic.has(target.type)?Math.sin(target.phase)*.42:target.phase;
+        target.mesh.rotation.set(Math.sin(t*.6+target.phase)*.10,Math.sin(t*.48+target.phase)*.35+yaw,Math.sin(t*.68+target.phase)*.15);
         if(this.turtleSpecies==='hawksbill'&&model.autoActive&&target.z>=-9&&target.z<2.2&&alerts<this.alerts.length){
           const alert=this.alerts[alerts++];
           alert.quaternion.copy(this.camera.quaternion);

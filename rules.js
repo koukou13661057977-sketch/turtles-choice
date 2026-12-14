@@ -1,6 +1,6 @@
-import {TARGET_TYPES,TRASH_TYPES,isFood,VARIANT_COUNT} from './catalog.js?v=2.0.0';
-import {turtleConfig} from './turtles.js?v=2.0.0';
-export {TRASH_TYPES} from './catalog.js';
+import {TARGET_TYPES,TRASH_TYPES,isFood,VARIANT_COUNT} from './catalog.js?v=3.1.0';
+import {turtleConfig} from './turtles.js?v=3.1.0';
+export {TRASH_TYPES} from './catalog.js?v=3.1.0';
 
 export const DURATION=120;
 export const GOAL=13;

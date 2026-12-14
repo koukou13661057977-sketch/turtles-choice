@@ -1,16 +1,17 @@
-import {FOOD_TYPES,TRASH_TYPES} from './catalog.js?v=2.0.0';
-import {difficultyConfig} from './rules.js?v=2.0.0';
+import {FOOD_TYPES,TRASH_TYPES} from './catalog.js?v=3.1.0';
+import {difficultyConfig} from './rules.js?v=3.1.0';
 
 // Each stage starts its own pattern so its choices and recovery gaps are consistent.
 const HEIGHTS=[.05,.65,-.65,1.25,-1.1];
 const SHALLOW_TRASH=['bag','bottle','balloon'];
-const GRASS_TRASH=['film','glove','mask','bag'];
+const GRASS_TRASH=['film','glove','mask','wrapper','sixPack','bag','bottle','balloon','cup'];
 const CHOICE_SIDES=[1,-1,-1,1,1,-1,1,-1];
 const REEF_LANES=[-3.2,0,3.2];
 const REEF_FOOD_LANES=[0,2,1,2,0,1,0,2,2,1,0,1];
 const REEF_DECOYS=[
   ['bag','cup'],['balloon','film'],['glove','mask'],
-  ['film','bottle'],['balloon','bag'],['mask','cup'],
+  ['wrapper','bottle'],['balloon','sixPack'],['mask','cup'],
+  ['film','wrapper'],['sixPack','glove'],
 ];
 const target=(type,x,y,z,wave,offset=0)=>({type,x,y,z,scale:.88,variant:(wave+offset)%3});
 
@@ -27,13 +28,13 @@ export function planEncounter({stage=0,wave=0,difficulty='normal'}={}){
     const litter=index>1&&((index*.61803398875+.31)%1)<config.trashRatio;
     const type=litter?SHALLOW_TRASH[index%SHALLOW_TRASH.length]:FOOD_TYPES[index%2];
     const x=[0,1.8,-1.8,0,2.8,-2.8][index%6];
-    return {targets:[target(type,x,y,-38,index)],delay:3.6*tempo,beat:'observe'};
+    return {targets:[target(type,x,y,-38,index,Math.floor(index/SHALLOW_TRASH.length))],delay:3.6*tempo,beat:'observe'};
   }
   if(phase===1){
     // Both choices arrive together. On higher difficulties, the same side
     // can be safe twice in a row, so the player needs to read the next pair.
     const food=FOOD_TYPES[index%FOOD_TYPES.length];
-    return {targets:[target(food,side*2.2,y,-38,index),target(GRASS_TRASH[index%4],-side*2.2,y,-38,index,1)],delay:3.35*tempo,beat:'choose'};
+    return {targets:[target(food,side*2.2,y,-38,index),target(GRASS_TRASH[index%GRASS_TRASH.length],-side*2.2,y,-38,index,1+Math.floor(index/GRASS_TRASH.length))],delay:3.35*tempo,beat:'choose'};
   }
   const cycleLength=hard?4:3;
   const pulse=index%cycleLength,group=Math.floor(index/cycleLength);
@@ -41,7 +42,7 @@ export function planEncounter({stage=0,wave=0,difficulty='normal'}={}){
     // A food-only wave still gives a breather. On high, swim over to meet it.
     const x=hard?(group%2===0?-2.9:2.9):0;
     const delay=hard?5.3:easy?6.8:6.3;
-    return {targets:[target(FOOD_TYPES[group%3],x,.05,-38,index)],delay:delay*tempo,beat:'rest'};
+    return {targets:[target(FOOD_TYPES[group%FOOD_TYPES.length],x,.05,-38,index)],delay:delay*tempo,beat:'rest'};
   }
   const food=FOOD_TYPES[(index+group)%FOOD_TYPES.length];
   if(hard||(!easy&&pulse===0)){
