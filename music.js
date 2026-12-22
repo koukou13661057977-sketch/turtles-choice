@@ -25,7 +25,7 @@ const VOICES={
   bell:{type:'triangle',attack:.009},
   tap:{type:'sine',attack:.004}
 };
-const STAGE_COLOUR=[3200,2400,3800];
+const STAGE_COLOUR=[3200,2400,3800,2300,1660,1950,1350,1110,940,790];
 const note=(midi,voice,length,gain)=>({midi,voice,duration:length*EIGHTH_SECONDS,gain});
 
 export function notesAtStep(step){
@@ -61,7 +61,7 @@ export class OceanMusic {
     const wet=context.createGain();wet.gain.value=.16;
     this.colour.connect(delay);delay.connect(filter);filter.connect(feedback);feedback.connect(delay);filter.connect(wet);wet.connect(this.output);
 
-    this.stage=0;this.duckUntil=0;
+    this.wet=wet;this.stage=0;this.duckUntil=0;this.depthLevel=1;this.filmScore=false;
     this.enabled=true;this.paused=false;this.volume=.65;this.step=0;this.nextTime=context.currentTime+.12;
     this.timer=setInterval(()=>this.schedule(),50);
   }
@@ -70,12 +70,23 @@ export class OceanMusic {
     const previouslyAudible=this.enabled&&!this.paused;
     this.enabled=enabled;this.paused=paused;this.volume=volume;
     const audible=enabled&&!paused;
-    this.output.gain.setTargetAtTime(audible?volume:0,this.context.currentTime,.22);
+    this.output.gain.setTargetAtTime(audible?volume*this.depthLevel:0,this.context.currentTime,.22);
     if(audible&&!previouslyAudible)this.nextTime=this.context.currentTime+.12;
     if(audible)this.schedule();
   }
+  setDepth(stage,t=0){
+    const hush=stage===5?1-.58*Math.max(0,Math.min(1,(t-33.2)/6.8)):1;
+    const film=stage>=6;
+    const level=film?0:hush*([1.36,1.49,.98,.955,.91,.97][stage]??1);
+    if(this.depthLevel===level&&this.filmScore===film)return;
+    this.depthLevel=level;this.filmScore=film;
+    const audible=this.enabled&&!this.paused;
+    this.output.gain.setTargetAtTime(audible?this.volume*level:0,this.context.currentTime,.085);
+    if(!film&&this.nextTime<this.context.currentTime)this.nextTime=this.context.currentTime+.04;
+  }
   setMood(stage=0,hurt=false){
     this.stage=Number.isInteger(stage)&&stage>=0&&stage<STAGE_COLOUR.length?stage:0;
+    this.wet.gain.setTargetAtTime(this.stage>=2?.21+.058*Math.min(3,this.stage-2):.16,this.context.currentTime,.35);
     this.colour.frequency.setTargetAtTime(hurt?620:STAGE_COLOUR[this.stage],this.context.currentTime,.35);
   }
   duck(seconds){
@@ -121,12 +132,28 @@ export class OceanMusic {
     }
   }
   schedule(){
-    if(this.playingFinale)return;
+    if(this.playingFinale||this.filmScore)return;
     if(!this.enabled||this.paused||this.context.state!=='running')return;
     if(this.nextTime<this.context.currentTime-.2)this.nextTime=this.context.currentTime+.05;
     while(this.nextTime<this.context.currentTime+.18){
-      for(const n of notesAtStep(this.step)){
-        const accent=this.stage===1&&n.voice==='bell'?.84:this.stage===2&&n.voice==='tap'?1.2:1;
+      const bar=Math.floor(this.step/8),beat=this.step%8;
+      if(this.stage>=2){
+        // The shallow-water melody resurfaces in longer, lower fragments.
+        const root=[45,41,38,40,45,43,38,40][bar];
+        if(!beat)this.note(note(root-12,'bass',5.6,.105),this.nextTime);
+        if(!beat||beat===5)this.note(note(root+7,'pad',5,.049),this.nextTime);
+        if(beat===1||beat===6){
+          const pitch=root+[24,19,26,31][(bar+this.stage+beat)%4];
+          this.note(note(pitch,'bell',3.8,.087),this.nextTime);
+          this.note(note(pitch-12,'pad',3.2,.042),this.nextTime+.29);
+        }
+        // Echo the opening D, F sharp, A in the deeper gardens.
+        if(bar===0&&(beat===0||beat===2||beat===4)){
+          this.note(note([62,66,69][beat/2],'pluck',1.72,.063),this.nextTime);
+        }
+        if(this.stage===4&&(beat===2||beat===3)&&bar%2===0)this.note(note(74,'pluck',.4,.096),this.nextTime);
+      }else for(const n of notesAtStep(this.step)){
+        const accent=this.stage===1&&n.voice==='bell'?.84:1;
         this.note({...n,gain:n.gain*accent},this.nextTime);
       }
       this.step=(this.step+1)%LOOP_STEPS;this.nextTime+=EIGHTH_SECONDS;

@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import {isFood,VARIANT_COUNT} from './catalog.js?v=3.1.0';
+import {isFood,VARIANT_COUNT} from './catalog.js?v=4.0.0';
 
 const TAU = Math.PI * 2;
 const sphere = new THREE.SphereGeometry(1, 32, 24);
@@ -41,9 +41,13 @@ function leatherMaterial(){
         return (1.-smoothstep(.055,.14,length(f-offset)))*step(.67,h);
       }`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      float fleck=speck(vSkin*15.)+.66*speck(vSkin*29.);
+      float fleck=speck(vSkin*13.)+.72*speck(vSkin*26.);
+      float mottle=sin(vSkin.x*22.+2.*sin(vSkin.z*19.))*cos(vSkin.z*23.+sin(vSkin.y*51.));
+      float mantle=.14*speck(vSkin*7.6)+.3*speck(vSkin*9.84+.19);
+      float tubercle=sin(vSkin.x*114.+cos(vSkin.z*67.))*sin(vSkin.z*139.+sin(vSkin.x*61.));
       float ridge=sin(vSkin.x*18.+sin(vSkin.z*12.))*sin(vSkin.z*22.);
-      diffuseColor.rgb*=.84+.11*ridge+.05*sin(vSkin.x*139.+sin(vSkin.z*161.))*sin(vSkin.y*127.);
+      diffuseColor.rgb*=.76+.13*ridge+.13*mottle+.11*tubercle+.064*sin(vSkin.x*139.+sin(vSkin.z*161.))*sin(vSkin.y*127.);
+      diffuseColor.rgb+=mantle*vec3(.34,.42,.37);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.75,.88,.78),min(.82,fleck*.89));`);
   };
   m.customProgramCacheKey=()=> 'leatherback-skin-v5';return m;
@@ -202,6 +206,89 @@ function plateMaterial(species){
 
 // Staggered pigmented scales on the crown and paddles. Thickness, spot size
 // and hue are independent of the camera and derived from the local mesh.
+// The close camera reuses the actual joint and flex, with finer pigmentation
+// mapped in unbent skin coordinates. Left and right have different markings.
+export function createPaddleMaterial(){
+  const mat=materials('#ffffff',{roughness:.47});
+  const skin=mat.userData.uniforms={
+    paddleKind:{value:0},paddleTime:{value:0},paddleDepth:{value:0}
+  };
+  mat.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,skin);
+    shader.vertexShader='varying vec3 vPaddle;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvPaddle=vec3(uv,sign(position.x));');
+    shader.fragmentShader=`
+      uniform float paddleKind,paddleTime,paddleDepth;
+      varying vec3 vPaddle;
+      vec2 paddleSeed(vec2 p){
+        vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+        q+=dot(q,q.yzx+33.33);
+        return fract((q.xx+q.yz)*q.zy);
+      }
+      // Nearest two pigment centres give bevel width as well as cell colour.
+      vec3 paddleCells(vec2 p){
+        vec2 cell=floor(p),f=fract(p);vec3 d=vec3(8.,8.,0.);
+        for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){
+          vec2 a=vec2(float(i),float(j)),h=paddleSeed(cell+a);
+          vec2 b=a+.14+.72*h-f;
+          float k=dot(b,b);
+          if(k<d.x)d=vec3(k,d.x,h.x);else d.y=min(d.y,k);
+        }
+        return vec3(sqrt(d.xy),d.z);
+      }
+      float paddleFleck(vec2 p){
+        vec2 h=paddleSeed(floor(p)),f=fract(p)-.21-.58*h;
+        return (1.-smoothstep(.085,.18,length(f*vec2(.81,1.1))))*smoothstep(.38,.94,h.y);
+      }
+    `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float reach=vPaddle.y,across=cos(vPaddle.x*6.2831853);
+      float taper=.12+.88*pow(max(.0,sin(.597+reach*2.5445)),.63);
+      vec2 st=vec2(reach*9.6,across*taper*2.19+1.14*reach*reach);
+      float grain=paddleSeed(floor(st*63.)).y-.5;
+      st.y+=7.*sign(vPaddle.z);
+      vec2 bend=vec2(sin(st.y*3.4+st.x*2.),sin(st.x*3.8-st.y*2.3));
+      vec2 warp=st+.038*bend;
+      float ink=.5+.28*sin(7.*warp.x+5.*warp.y)*sin(4.6*warp.y-1.7*warp.x)+.18*bend.y+.09*grain;
+      float margin=abs(across)+.013*bend.x+.007*grain;
+      float border=.83*smoothstep(.943,.995,margin)+.42*smoothstep(.976,1.,reach);
+      vec3 pigment;
+      if(paddleKind<.5){
+        // Smooth blue-black leather, scattered cream islands and tiny freckles.
+        float stars=paddleFleck(warp*2.38)+.66*paddleFleck(warp*5.79);
+        vec3 blotch=paddleCells(vec2(warp.x*1.6,warp.y*2.1));
+        stars+=smoothstep(.52,.89,blotch.z)*(1.-smoothstep(.09,.25,blotch.x+.06*bend.y));
+        float fold=sin(3.1*st.x+st.y*5.4+ink);
+        pigment=mix(vec3(.012,.036,.054),vec3(.057,.239,.242),.78*ink+.20*fold+.27*abs(across));
+        pigment=mix(pigment,vec3(.63,.84,.78),clamp(.91*stars+.3*border,0.,.97));
+        pigment+=vec3(.21,.33,.29)*smoothstep(.973,1.,margin);
+      }else{
+        // Oblong overlapping shields become smaller toward the leading edge.
+        vec3 plate=paddleCells(warp*vec2(1.02,1.16)+vec2(.19*across,across*across*across*.54));
+        float seam=plate.y-plate.x;
+        float edge=(1.-smoothstep(.025,.108,seam+.014*bend.y));
+        float line=(1.-smoothstep(.006,.046,seam));
+        float horn=clamp(.56*plate.z+.31*ink+.21*plate.x+.085*grain,0.,1.);
+        vec3 base=mix(vec3(.027,.056,.034),vec3(.25,.32,.123),horn);
+        vec3 ivory=vec3(.86,.84,.52);
+        if(paddleKind>1.5){
+          base=mix(vec3(.019,.012,.012),vec3(.39,.17,.034),horn*horn+.16*ink);
+          ivory=vec3(1.,.70,.30);
+          if(paddleKind>2.5){
+            base=mix(vec3(.075,.038,.027),vec3(.43,.164,.075),horn);
+            ivory=vec3(.93,.71,.47);
+          }
+        }
+        pigment=base*(.65+.51*smoothstep(.09,.32,seam))+.018*grain;
+        pigment=mix(pigment,ivory,clamp(.49*edge+.48*line+.73*border,0.,.96));
+      }
+      float sunstripe=sin(st.x*1.86+st.y*2.+paddleTime*.82+sin(st.y*2.6-paddleTime*.57));
+      pigment*=.85+.21*ink+.135*grain+.28*smoothstep(.68,1.,sunstripe)*(1.-smoothstep(2.,4.,paddleDepth));
+      diffuseColor.rgb=max(vec3(.002),pigment);
+    `);
+  };
+  mat.customProgramCacheKey=()=> 'paddle-pigment-4.0';return mat;
+}
+
 function scaleMaterial(){
   const mat=materials('#ffffff',{vertexColors:true,roughness:.62});
   mat.onBeforeCompile=shader=>{
@@ -348,9 +435,13 @@ function bellSkin(tint,rim){
 // Use model UVs to keep the creases fixed to each drifting piece.
 function plasticSheet(){
   const m=translucent('#c6e0ee',.37,{roughness:.28,clearcoat:1});
+  // Flickering highlights move across the sheet, without animating
+  // its silhouette like a contracting bell. All clones share this light.
+  const reflection=m.userData.reflection={value:new THREE.Vector4(0,0,0,0)};
   m.onBeforeCompile=shader=>{
+    shader.uniforms.uPassingLight=reflection;
     shader.vertexShader='varying vec2 vSheet;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSheet=uv;');
-    shader.fragmentShader='varying vec2 vSheet;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.fragmentShader='varying vec2 vSheet;uniform vec4 uPassingLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec2 p=vSheet*vec2(6.283185,1.);
       float lines=sin(6.*p.x+3.*p.y+1.35*sin(3.*p.x+8.*p.y));
       float seam=sin(9.*p.x-13.*p.y+.7*cos(4.*p.x-7.*p.y));
@@ -359,11 +450,15 @@ function plasticSheet(){
       float crease=(1.-smoothstep(.012,aa,fold))+.31*(1.-smoothstep(.012,aa,abs(seam)));
       float edge=pow(clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.),2.);
       outgoingLight=outgoingLight*(.71+.15*lines+.09*seam)+vec3(.62,.81,.93)*(.8*edge+.71*crease);
+      vec3 reflectDir=reflect(-normalize(vViewPosition),normal);
+      float spec=.5+.5*sin(3.5*reflectDir.y+4.7*reflectDir.x+.9*lines+uPassingLight.w*1.42);
+      float arc=pow(spec,9.)*(.14+.87*edge+.31*crease);
+      outgoingLight+=uPassingLight.rgb*(arc+.16*edge);
       diffuseColor.a=min(.78,diffuseColor.a*(.84+.77*crease+edge));
       #include <opaque_fragment>
     `);
   };
-  m.customProgramCacheKey=()=> 'thin-plastic-v3';return m;
+  m.customProgramCacheKey=()=> 'thin-plastic-v4';return m;
 }
 function mergeStaticChildren(group){
   const bins=new Map();

@@ -1,3 +1,4 @@
+import {chartPoint} from './course.js?v=4.0.0';
 import * as THREE from './vendor/three.module.js';
 
 const TAU=Math.PI*2;
@@ -257,81 +258,87 @@ export function makeOutcrops(){
     o.scale.set(4+random()*3,3+random()**2*7,4+random()*4);
     o.rotation.set(.05,random()*TAU,.18*(random()-.5));o.updateMatrix();ridge.setMatrixAt(i,o.matrix);
   }
+  const base=ridge.instanceMatrix.array.slice();
+  ridge.frustumCulled=false;
+  // Reuse an instance only when its previous outcrop is behind the camera.
+  ridge.userData.advance=(s,brink=-1000)=>{
+    for(let i=0;i<48;i++){
+      const p=16*i,original=base[p+14];
+      const z=original-114*Math.ceil((s+original-24)/114);
+      const x=base[p+12]+Math.sin(z*.081)*4;
+      chartPoint(0,3-z,x,base[p+13]-41*THREE.MathUtils.smoothstep(brink-z,-5,10),o.position);
+      const m=ridge.instanceMatrix.array;
+      m[p+12]=o.position.x;m[p+13]=o.position.y;m[p+14]=o.position.z;
+    }
+    ridge.instanceMatrix.needsUpdate=true;
+  };
   return ridge;
 }
 
-// The seabed and gravel use the same 110 m period, so pebbles stay on
-// the sand even when an entire reef strip wraps behind the camera.
 function shoreHeight(x,z){
   return -.01+.15*Math.sin(x*.24+z*TAU/55)+.1*Math.cos(z*TAU/22)+.45*Math.min(1,Math.abs(x)/16)**2;
 }
 export function makeSand(timeUniform,scrollUniform){
-  const geometry=new THREE.PlaneGeometry(160,210,100,140);geometry.rotateX(-Math.PI/2);const p=geometry.attributes.position;
+  const geometry=new THREE.PlaneGeometry(164,1000,92,620);geometry.rotateX(-Math.PI/2);const p=geometry.attributes.position;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),z=p.getZ(i);
-    p.setY(i,shoreHeight(x,z-63));
+    p.setY(i,shoreHeight(x,z-450));
   }geometry.computeVertexNormals();
-  const material=standard('#d6d4a6',{roughness:1});
+  const material=standard('#d6d4a6',{roughness:1}),brink={value:-1200};
   material.onBeforeCompile=shader=>{
-    shader.uniforms.uTime=timeUniform;shader.uniforms.uScroll=scrollUniform;
-    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vSand; uniform float uScroll;').replace('#include <begin_vertex>',`#include <begin_vertex>
+    shader.uniforms.uTime=timeUniform;shader.uniforms.uScroll=scrollUniform;shader.uniforms.uBrink=brink;
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vSand; uniform float uScroll,uBrink;').replace('#include <begin_vertex>',`#include <begin_vertex>
       vSand=position;
-      float z=vSand.z-63.+uScroll;
+      float z=vSand.z-450.+uScroll;
       float bank=min(1.,abs(vSand.x)/16.);
-      transformed.y=-.01+.15*sin(vSand.x*.24+z*.11423973)+.1*cos(z*.28559933)+.45*bank*bank;`);
+      transformed.y=-.01+.15*sin(vSand.x*.24+z*.11423973)+.1*cos(z*.28559933)+.45*bank*bank;
+      float rim=uBrink-(vSand.z-450.)+2.1*sin(.37*vSand.x)+.55*sin(1.47*vSand.x)-.31*vSand.x;
+      transformed.y-=62.*smoothstep(.0,14.,rim);
+      vSand.y=rim;`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
       varying vec3 vSand;uniform float uTime;uniform float uScroll;
-      vec2 wave(vec2 p,float t){return p+vec2(sin(p.y*1.6+t*.42)+sin(p.x*.8-t*.33),cos(p.x*1.4-t*.31)+sin(p.y*.9+t*.4))*.48;}
-      float caustic(vec2 p,float t){vec2 q=wave(p,t);float a=sin(q.x*2.8+q.y)*sin(q.y*2.5-q.x*.8);return pow(1.-abs(a),17.);}`);
+      // Two refracted wave trains shear one another. Fold the moving
+      // field before tracing ridges, so pools split and merge in the swell.
+      vec2 littoral(vec2 p,float t){
+        vec2 q=vec2(sin(1.53*p.y+.6*t)+cos(p.x*1.32+1.47*p.y-.62*t),
+                    cos(1.72*p.x-.43*t)+sin(.98*p.y+.63*t-.73*p.x));
+        vec2 m=p+.38*q;
+        return m+.126*vec2(cos(3.48*m.y+1.66*m.x-.39*t),sin(3.66*m.x-1.31*m.y+.63*t));
+      }
+      float caustic(vec2 p,float t){
+        vec2 q=littoral(p,t);
+        float meet=sin(2.87*q.x+q.y+sin(q.y*3.+.49*t)*.53)
+                  +.72*cos(2.76*q.y-q.x+sin(q.x*1.93-.32*t));
+        vec2 w=littoral(mat2(.82,-.57,.57,.82)*p*1.12,-t*.76);
+        float crossLight=cos(2.28*w.x+1.8*w.y)-.64*sin(2.54*w.y-1.21*w.x);
+        float d=abs(meet)+.035;
+        float e=abs(crossLight)+.045;
+        float caustic1=.013/(d*d+.016)*(.54+.41*clamp(crossLight,0.,1.));
+        float caustic2=.016/(e*e+.027)*(.42+.38*clamp(meet,0.,1.));
+        return caustic1+caustic2;
+      }
+      float sandHash(vec2 p){
+        vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+        q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
+      }`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       vec2 uv=vSand.xz+vec2(0.,uScroll);
-      float ripple=uv.y*7.2+sin(uv.x*.86+sin(uv.y*.74))*1.8+sin(uv.y*1.3+uv.x*.22);
-      float dune=.5+.5*sin(ripple+.48*sin(ripple));
-      float fleck=fract(sin(dot(floor(uv*145.),vec2(12.9898,78.233)))*43758.5453);
-      float pool=.68+.32*sin(uv.x*.46+uv.y*.16)*cos(uv.y*.52+sin(uv.x*.6));
+      float ripple=uv.y*6.78+sin(uv.x*.86+sin(uv.y*.74))*1.8+sin(uv.y*1.3+uv.x*.22);
+      float dune=.5+.5*sin(ripple+.51*sin(ripple)+.24*sin(uv.x*3.67+uv.y*.52));
+      float fleck=sandHash(floor(uv*132.));
+      float tiny=sandHash(floor(uv*47.));
+      float pool=.73+.23*sin(uv.x*.46+uv.y*.16)*cos(uv.y*.52+sin(uv.x*.6));
       float shore=smoothstep(2.3,7.9,abs(uv.x)+.76*sin(uv.y*.88));
-      vec3 sunbeam=mix(vec3(1.07,1.,.89),vec3(.21,.55,.72),clamp(1.13-pool+.62*shore,0.,1.));
-      diffuseColor.rgb*=(.57+dune*.22+fleck*.17)*sunbeam;
-      float ca=caustic(uv*.64,uTime)*.83+caustic(uv*.43+3.7,-uTime*.8)*.27;
-      diffuseColor.rgb+=vec3(.80,.98,.76)*ca*pool;
-      diffuseColor.rgb*=1.-.59*shore;`);
-  };material.customProgramCacheKey=()=> 'sand-caustics-v3';
-  const sand=new THREE.Mesh(geometry,material);sand.position.set(0,-4.45,-63);return sand;
-}
-export function makeWaterSurface(timeUniform){
-  const material=new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,depthWrite:false,uniforms:{uTime:timeUniform},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec2 vUv;uniform float uTime;
-    void main(){
-      vec2 p=vUv*92.;
-      vec2 ripple=p+vec2(sin(p.y*.67+uTime*.25)+.38*cos(p.x*2.8-uTime*.3),sin(p.x*.69+uTime*.42)+.45*cos(p.y*1.87-uTime*.56));
-      float w=sin(ripple.x*2.1+cos(p.y*.4))*sin(ripple.y*1.63+uTime*.31);
-      float blur=clamp(fwidth(w),.01,2.);
-      float cell=abs(w+.07*cos(4.4*p.x-3.3*p.y+uTime*.4));
-      float glint=1.-smoothstep(.025,.085+.47*blur,cell);
-      glint*=1.-smoothstep(.15,1.6,blur);
-      vec2 ray=(p-vec2(41.8,58.))*vec2(.8,1.);
-      float sun=exp(-.021*dot(ray,ray));
-      vec3 sea=mix(vec3(.04,.45,.69),vec3(.22,.91,.95),.59+.34*w);
-      vec3 beam=mix(sea,vec3(.89,1.,.98),min(1.,sun*.81+glint*.92));
-      gl_FragColor=vec4(beam,(.26+.12*w+.29*glint+.44*sun)*smoothstep(.4,49.,p.y));
-    }`});
-  const surface=new THREE.Mesh(new THREE.PlaneGeometry(180,210),material);surface.rotation.x=Math.PI/2;surface.position.set(0,12,-55);return surface;
-}
-export function makeLightShafts(timeUniform){
-  const group=new THREE.Group();
-  for(let i=0;i<6;i++){
-    const w=2.6+(i%3),x=-18+i*6.4,z=-23-(i%3)*11;
-    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute([x,16,z,x+w,16,z,x+9+w*2,-4,z+2,x+9-w,-4,z+2],3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute([0,1,1,1,1,0,0,0],2));geometry.setIndex([0,1,2,0,2,3]);
-    const material=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{uTime:timeUniform,uPhase:{value:i*1.7}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec2 vUv;uniform float uTime;uniform float uPhase;
-      void main(){
-        float edge=pow(max(0.,sin(vUv.x*3.1415926)),2.);
-        float ends=smoothstep(0.,.41,vUv.y)*(1.-smoothstep(.74,.89,vUv.y));
-        float phase=vUv.x*21.+uPhase+uTime*.39;
-        float glint=pow(.5+.5*sin(phase*1.8+1.86*cos(phase*.87)),4.);
-        float breath=.79+.21*sin(uTime*.24+uPhase);
-        gl_FragColor=vec4(.48,.82,.73,edge*ends*(.166+.07*sin(phase)+.115*glint)*breath);
-      }`});
-    group.add(new THREE.Mesh(geometry,material));
-  }return group;
+      vec3 sunbeam=mix(vec3(1.11,1.06,.98),vec3(.23,.71,.91),clamp(.95-pool+.57*shore,0.,1.));
+      float pockets=.69+.31*sin(.68*ripple+uv.x);
+      float sandGrain=(.16*fleck+.053*tiny-.099*step(.947,tiny)*pockets)*(1.-smoothstep(14.,29.,vViewPosition.z));
+      diffuseColor.rgb*=(.67+dune*.17+sandGrain)*sunbeam;
+      float ca=caustic(uv*.69,uTime);
+      diffuseColor.rgb+=vec3(.49,.61,.48)*ca*pool*(.51+.49*pockets);
+      diffuseColor.rgb*=1.-.53*shore;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.01,.045,.12),smoothstep(.0,5.,vSand.y));`);
+  };material.customProgramCacheKey=()=> 'sand-caustics-v4';
+  const sand=new THREE.Mesh(geometry,material);sand.userData.brink=brink;sand.position.set(0,-4.45,-450);return sand;
 }
 export function makeParticles(){
   const random=rng(3841),p=[],sizes=[];for(let i=0;i<320;i++){p.push((random()-.5)*55,random()*17-4,-random()*95+14);sizes.push(.5+random());}
@@ -496,7 +503,7 @@ function bridgeShape(){
   geo.setIndex(idx);geo.computeVertexNormals();return geo;
 }
 
-// Instanced formations scroll with the game on the GPU. The surface shader
+// The surface shader
 // shares the same moving highlights on limestone, hard corals and the arch.
 function passageMaterial(uniforms,layer){
   const arch=layer==='arch',rock=layer==='rock',detail=layer==='detail';
@@ -506,7 +513,7 @@ function passageMaterial(uniforms,layer){
     const declarations=`
       varying vec3 vCoast;
       varying vec3 vStone;
-      uniform float tideClock,travel,forest,reef,celebration;
+      uniform float tideClock,travel,forest,reef,celebration,brink;
     `;
     shader.vertexShader=declarations+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
@@ -515,12 +522,14 @@ function passageMaterial(uniforms,layer){
         vCoast=(modelMatrix*vec4(transformed,1.)).xyz;
       `:`
         vec3 center=instanceMatrix[3].xyz;
-        float dz=mod(center.z-travel+86.,110.)-86.-center.z;
+        float dz=0.;
         // Transform only the offset to object space. No inverse needed for
         // orthogonal instance axes with nonuniform scale.
         vec3 worldPoint=(instanceMatrix*vec4(position,1.)).xyz;
         float shoreScale=${detail?'1.':'0.27+.86*reef+.23*forest'};
         vec3 shift=vec3(0.,(worldPoint.y+4.5)*(shoreScale-1.),dz);
+        float lip=brink-center.z-dz+2.1*sin(.37*center.x)+.55*sin(1.47*center.x)-.31*center.x;
+        shift.y-=62.*smoothstep(0.,14.,lip);
         vec3 lengths=vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),
                          dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),
                          dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz));
@@ -574,7 +583,7 @@ function passageMaterial(uniforms,layer){
 
 export function makeReefPassage(scene,timeUniform,scrollUniform){
   const random=rng(24571),dummy=new THREE.Object3D();
-  const uniforms={tideClock:timeUniform,travel:scrollUniform,forest:{value:0},reef:{value:0},celebration:{value:-1}};
+  const uniforms={tideClock:timeUniform,travel:scrollUniform,forest:{value:0},reef:{value:0},celebration:{value:-1},brink:{value:-220}};
   const rock=passageMaterial(uniforms,'rock'),coral=passageMaterial(uniforms,'coral'),detail=passageMaterial(uniforms,'detail');
   const batches=[];
   function batch(name,geometry,material,count,place,min=count){
@@ -586,7 +595,8 @@ export function makeReefPassage(scene,timeUniform,scrollUniform){
       dummy.updateMatrix();
       mesh.setMatrixAt(i,dummy.matrix);
     }
-    batches.push({mesh,min,count});scene.add(mesh);
+    const tracked=name==='gravel'||name==='reef-pinnacles';
+    batches.push({mesh,min,count,base:tracked?mesh.instanceMatrix.array.slice():null});scene.add(mesh);
   }
   const ledgeCount=48;
   const islands=Array.from({length:ledgeCount},(_,i)=>{
@@ -693,11 +703,20 @@ export function makeReefPassage(scene,timeUniform,scrollUniform){
   });
   return {
     meshes:[...batches.map(({mesh})=>mesh),...arches],arches,uniforms,
-    update(weights,high,elapsed){
+    update(weights,high,elapsed,distance=0){
       uniforms.forest.value=weights[1];
       uniforms.reef.value=weights[2];
       uniforms.celebration.value=elapsed;
-      for(const {mesh,count,min} of batches){
+      for(const {mesh,count,min,base} of batches){
+        if(base){
+          const m=mesh.instanceMatrix.array;
+          for(let i=0;i<count;i++){
+            const j=i*16,z0=base[j+14],z=z0-110*Math.ceil((z0+distance-23)/110);
+            chartPoint(0,3-z,base[j+12],base[j+13],dummy.position);
+            m[j+12]=dummy.position.x;m[j+14]=dummy.position.z;
+          }
+          mesh.instanceMatrix.needsUpdate=true;
+        }
         mesh.count=high?count:min;
         mesh.visible=mesh.material!==coral||weights[2]>.035;
       }

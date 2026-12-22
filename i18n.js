@@ -385,19 +385,19 @@ Object.assign(STRINGS.en,{
 Object.assign(STRINGS.zh,{
   language:'游戏语言',homeLabel:'海龟的一口选择首页',pageTitle:'海龟的一口选择 · Turtle’s Choice',
   drifters:'漂浮物',journey:'潜游路线',
-  viewLabel:'视角',viewFirst:'第一人称',viewOverhead:'俯视',viewLook:'Q/E 或拖动转头',viewLookTouch:'拖动右侧转头',
+  viewLabel:'视角',viewFirst:'第一人称',viewOverhead:'俯视',
   moveUp:'上浮',moveDown:'下潜',moveLeft:'左移',moveRight:'右移'
 });
 Object.assign(STRINGS.en,{
   language:'Game language',homeLabel:'Turtle’s Choice home',pageTitle:'Turtle’s Choice',
   drifters:'Drifting objects',journey:'Dive route',
-  viewLabel:'View',viewFirst:'First person',viewOverhead:'Overhead',viewLook:'Q/E or drag to look',viewLookTouch:'Drag the right side to look',
+  viewLabel:'View',viewFirst:'First person',viewOverhead:'Overhead',
   moveUp:'Swim up',moveDown:'Dive',moveLeft:'Move left',moveRight:'Move right'
 });
 STRINGS['zh-Hant']={
   language:'遊戲語言',homeLabel:'海龜的一口選擇首頁',pageTitle:'海龜的一口選擇 · Turtle’s Choice',
   drifters:'漂浮物',journey:'潛游路線',
-  viewLabel:'視角',viewFirst:'第一人稱',viewOverhead:'俯視',viewLook:'按 Q／E 或拖動轉頭',viewLookTouch:'拖動右側畫面轉頭',
+  viewLabel:'視角',viewFirst:'第一人稱',viewOverhead:'俯視',
   moveUp:'上浮',moveDown:'下潛',moveLeft:'左移',moveRight:'右移',
   brandSub:'每一口，都是一個選擇',eyebrow:'海洋觀察手記 · 03',
   heroTitle:'海龜的<br><em>一口選擇</em>',
@@ -615,3 +615,46 @@ Object.assign(STRINGS.en,{
   detail_sixPack:'These rings once held drink cans together. An empty loop can trap a turtle’s flipper.',tip_sixPack:'Look for cans in cardboard packs or buy them one at a time.',
   bad_wrapper:'Swallowed a wrapper · −1 ♥',bad_sixPack:'Swallowed plastic rings · −1 ♥'
 });
+
+// Expeditions
+const diveCopy={
+  diveRanking:['✦ 抵达终点。同分看进度，再看谁误食少。','✦ 抵達終點。同分看進度，再看誰誤食少。','✦ Reached the end. Ties favour progress, then fewer mistakes.'],
+  expedition:['玩法','玩法','Mode'],standard:['限时 120 秒','限時 120 秒','120 s sprint'],endless:['无尽深潜','無盡深潛','Endless dive'],
+  gentleNote:['十段 · 巨兽从上方游过','十段 · 巨獸從上方游過','10 zones · No jump scare'],
+  giantNote:['十段 · 有巨兽突袭','十段 · 有巨獸突襲','10 zones · Jump scare'],gentle:['柔和模式','柔和模式','Gentle mode'],
+  diveHint:['漏掉 4 波扣 1 ♥，吃 2 只抵 1 格。','漏掉 4 波扣 1 ♥，吃 2 隻抵 1 格。','Miss 4 waves, lose 1 ♥. Eat 2 to clear a miss.'],
+  leaveDive:['返航结算','回航結算','Surface & finish'],returnTitle:['平安返航','平安回航','Back at the surface'],
+  diveOver:['深潜结束','深潛結束','Dive complete'],missedOut:['错过了太多水母','錯過太多水母','Too many missed jellyfish'],
+  diveEnd:['{time} · {depth} m · 漏食 {n} 波','{time} · {depth} m · 漏食 {n} 波','{time} · {depth} m · Misses {n}'],
+  diveFar:['最深抵达','最深到達','Deepest point'],divePoints:['额外得分','額外得分','Bonuses'],
+  missed:['漏食','漏食','Misses'],missLost:['漏了 4 波 · −1 ♥','漏了 4 波 · −1 ♥','4 misses · −1 ♥'],clearedMiss:['补回 1 格','補回 1 格','1 miss cleared'],
+  diveNext:['下潜','下潛','Descending'],safeDive:['无误食 +20','沒有誤食 +20','Clean stage +20'],
+  netSlow:['擦到网了 · 减速','擦到網了 · 減速','Snagged · slowed'],
+  abyssTitle:['深渊的尽头','深淵的盡頭','The End of the Abyss'],
+  reachedEnd:['十片海域，一程到底','十片海域，一程到底','All ten seas explored'],
+  finishBonus:['抵达永夜之眼深处，额外 +30 分。','抵達永夜之眼深處，額外 +30 分。','You reached the heart of midnight. +30 points.'],
+  ventWarn:['喷发倒计时 {n} 秒','噴發倒數 {n} 秒','Eruption in {n} s'],
+  ventHit:['喷流灼伤 · −1 ♥','噴流灼傷 · −1 ♥','Hot plume · −1 ♥'],
+  ventLost:['撞上了喷流','撞上了噴流','Caught in the plume'],
+  beat_four:['四个并排','四個並排','Four abreast'],
+  beat_split:['留意上下两排','留意上下兩排','Check both rows'],
+  beat_six:['两排，任选一只水母','兩排，任選一隻水母','Catch either jelly'],
+  beat_cross:['它们在换位','牠們在換位','Changing sides'],
+  beat_gate:['从空隙穿过','從空隙穿過','Through the gap'],
+  beat_chain:['斜着游，连吃四只','斜著游，連吃四隻','Follow the four jellies'],
+  beat_slot:['从两排中间游过','從兩排中間游過','Swim between the rows'],
+  netGap:['穿过渔网中间','穿過漁網中間','Aim for the tear in the middle'],
+  beat_step:['沿斜线找水母','沿斜線找水母','Scan the diagonal'],
+  flow_drift:['漂流','漂流','Drift'],flow_vent:['避开喷流','避開噴流','Dodge plume'],flow_wake:['尾流','尾流','Wake'],flow_net:['绕开浮球','繞過浮球','Avoid the floats'],
+  warning:['即将到来','快到','Incoming'],distanceLabel:['进度','進度','Progress'],
+  stage3:['水下落日','水下落日','Sunset shelf'],stage4:['幽网沉港','幽網沉港','Sunken harbour'],stage5:['蓝火花园','藍火花園','Bluefire garden'],
+  stage6:['黑烟烟囱','黑煙煙囪','Black smokers'],stage7:['鲸落回廊','鯨落迴廊','Whalefall arcade'],stage8:['失声海沟','失聲海溝','Silent trench'],stage9:['永夜之眼','永夜之眼','Eye of midnight'],
+  phaseHint3:['看海扇，水母也会跟着漂。','留意海扇，水母也會跟着漂。','Watch the fans. The jellies will drift too.'],
+  phaseHint4:['看浮球，穿过破网。','看浮球，穿過破網。','Look for gaps between the floats.'],
+  phaseHint5:['塑料也反光，认准会收缩的伞。','塑膠也反光，認準會收縮的傘。','Plastic glints too. Look for the pulsing bell.'],
+  phaseHint6:['红光亮起，跟箭头躲开喷口。','紅光亮起，跟箭頭避開噴口。','Red glow? Follow the arrow away from the vent.'],
+  phaseHint7:['第二副骨架大得出奇。','第二副骨架大得出奇。','The second skeleton is much bigger.'],
+  phaseHint8:['小鱼都往回游了。','小魚都往回游了。','The fish are turning back.'],
+  phaseHint9:['那三声又响了。','那三聲又響了。','Those three notes again.']
+};
+for(const [k,values] of Object.entries(diveCopy))['zh','zh-Hant','en'].forEach((l,i)=>STRINGS[l][k]=values[i]);

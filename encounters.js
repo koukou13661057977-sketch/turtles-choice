@@ -1,5 +1,5 @@
-import {FOOD_TYPES,TRASH_TYPES} from './catalog.js?v=3.1.0';
-import {difficultyConfig} from './rules.js?v=3.1.0';
+import {FOOD_TYPES,TRASH_TYPES} from './catalog.js?v=4.0.0';
+import {difficultyConfig} from './rules.js?v=4.0.0';
 
 // Each stage starts its own pattern so its choices and recovery gaps are consistent.
 const HEIGHTS=[.05,.65,-.65,1.25,-1.1];
