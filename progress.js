@@ -1,4 +1,4 @@
-import {TURTLE_IDS} from './turtles.js?v=4.0.0';
+import {TURTLE_IDS} from './turtles.js?v=4.0.0-release';
 // Same daily key, separate top tens by difficulty and species. Results
 // from before the traits update stay untagged in the classic leaderboard.
 export const DIVE_KEY='turtle-dive-board-v4';

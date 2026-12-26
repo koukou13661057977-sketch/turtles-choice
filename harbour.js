@@ -1,5 +1,5 @@
-import {TAU,V,add,mix,shade} from './marine.js?v=4.0.0';
-import {strata,span,depth,polar} from './relief.js?v=4.0.0';
+import {TAU,V,add,mix,shade,randomSource} from './marine.js?v=4.0.0-release';
+import {strata,span,depth,polar} from './relief.js?v=4.0.0-release';
 const {sin,cos,PI,abs,sqrt}=Math;
 const rust=0x93462c,iron=0x495958,copper=0xae6f43,rope=0x998561,paint=0x49817c,wood=0x706347;
 function chain(b,p,q,sag,R=.24,swing=false){
@@ -323,6 +323,13 @@ export function harbour(b,r,from,to){
     crate(b,[x+Math.sign(x)*1.47,y,depth(t)-1.43],1.33,1);
   }
   for(let i=from;i<to;i++){
+    if(i>=13&&i<33){
+      const drift=randomSource(21839+i);
+      for(let j=0;j<29;j++){
+        const x=(j%2?1:-1)*(.9+drift()*6.4),y=drift()*7.55-3;
+        b.point([x,y,depth(i+drift())],j%4?0xbb6b41:0xffb672,.039+.096*drift(),12);
+      }
+    }
     if(i<13||i>=32&&i<38){
       const z=depth(i);
       b.stone([[0,-7.2,z,21,6.71,0x314746],[0,-5.18+.19*sin(i),z,21,6.58,0x6a7364]],17,.08);

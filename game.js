@@ -1,20 +1,21 @@
-import {createSoundscape} from './soundscape.js?v=4.0.0';
-import {ventSide,beginEndless,tickEndless,collectDive,nextStage,endlessSpeed,planDive,returnDive,DIVE_DURATIONS,ABYSS_SECONDS} from './endless.js?v=4.0.0';
-import {depthAt,diveDepth} from './descent.js?v=4.0.0';
-import {DIVE_KEY} from './progress.js?v=4.0.0';
-import {OceanWorld} from './world.js?v=4.0.0';
-import {DURATION,DIFFICULTIES,difficultyConfig,TRASH_TYPES,newRound,startRound,tickRound,collectNearby,advanceTargets,stageSpeed,reviewType,tide,steer,slowDuration} from './rules.js?v=4.0.0';
-import {OceanMusic} from './music.js?v=4.0.0';
-import {STRINGS} from './i18n.js?v=4.0.0';
-import {BOARD_KEY,BOOTH_RETURN_SECONDS,localDay,readBoard,addResult,rankedEntries} from './progress.js?v=4.0.0';
+import {FIELD_LIFE,fieldText} from './field-guide.js?v=4.0.0-release';
+import {createSoundscape} from './soundscape.js?v=4.0.0-release';
+import {tugNet,ventSide,beginEndless,tickEndless,collectDive,nextStage,endlessSpeed,planDive,returnDive,DIVE_DURATIONS,ABYSS_SECONDS} from './endless.js?v=4.0.0-release';
+import {depthAt,diveDepth} from './descent.js?v=4.0.0-release';
+import {DIVE_KEY} from './progress.js?v=4.0.0-release';
+import {OceanWorld} from './world.js?v=4.0.0-release';
+import {DURATION,DIFFICULTIES,difficultyConfig,TRASH_TYPES,newRound,startRound,tickRound,collectNearby,advanceTargets,stageSpeed,reviewType,tide,steer,slowDuration} from './rules.js?v=4.0.0-release';
+import {OceanMusic} from './music.js?v=4.0.0-release';
+import {STRINGS} from './i18n.js?v=4.0.0-release';
+import {BOARD_KEY,BOOTH_RETURN_SECONDS,localDay,readBoard,addResult,rankedEntries} from './progress.js?v=4.0.0-release';
 
-import {FOOD_TYPES,isFood} from './catalog.js?v=4.0.0';
+import {FOOD_TYPES,isFood} from './catalog.js?v=4.0.0-release';
 
-import {TURTLE_IDS,turtleConfig,TURTLE_GAME_NOTE} from './turtles.js?v=4.0.0';
-import {planEncounter} from './encounters.js?v=4.0.0';
-import {nextChallenge} from './debrief.js?v=4.0.0';
-import {createPerformanceMonitor} from './performance.js?v=4.0.0';
-import {VICTORY_SECONDS,VICTORY_REDUCED_SECONDS,SPECIAL_VICTORY_SECONDS} from './victory.js?v=4.0.0';
+import {TURTLE_IDS,turtleConfig,TURTLE_GAME_NOTE} from './turtles.js?v=4.0.0-release';
+import {planEncounter} from './encounters.js?v=4.0.0-release';
+import {nextChallenge} from './debrief.js?v=4.0.0-release';
+import {createPerformanceMonitor} from './performance.js?v=4.0.0-release';
+import {VICTORY_SECONDS,VICTORY_REDUCED_SECONDS,SPECIAL_VICTORY_SECONDS} from './victory.js?v=4.0.0-release';
 
 const CORAL_LIGHT_SCORE=450;
 const CORAL_REVEAL_SECONDS=8.25;
@@ -53,7 +54,7 @@ const profileEnabled=location.search?.includes('profile=1');
 let profileSeconds=0,profileFrames=0,profileSlowFrames=0,profileWorkMs=0,profileMaxGapMs=0,profileRenders=0;
 let mode='home',previousMode='home',panelReturn='home',panelFocus=null,round=newRound(selectedDifficulty,selectedTurtle),world=null;
 let player={x:0,y:0},vx=0,vy=0,keys=new Set(),nextSpawn=0,wave=0,trashCount=0;
-let expedition=false,soft=saved('turtle-gentle','off')==='on',cut=null;
+let expedition=false,cut=null;
 let diveBoard=readBoard(saved(DIVE_KEY,''));
 let selectedView='first';
 const touchKeys=new Map();
@@ -85,8 +86,8 @@ function audioLevel(){const muted=reelStart!==null||document.hidden||['paused','
 function scoreFrame(){
   if(!soundscape)return;
   const film=mode==='victory'&&victory?.abyss;
-  const dive=round.endless&&mode==='playing';
-  const held=round.endless&&['paused','board','guide'].includes(mode);
+  const dive=round.endless&&mode==='playing'&&!round.snag;
+  const held=round.endless&&(round.snag||['paused','board','guide'].includes(mode));
   const stage=film?10:dive||held?round.stage:mode==='results'&&round.outcome==='abyss'?11:0;
   const t=film?victory.elapsed:round.time||0;
   music.setDepth(stage,t);
@@ -100,8 +101,8 @@ function scoreFrame(){
     soundscape.close();return;
   }
   soundscape.update({stage:cut?cut.from+7:stage,time:cut?cut.p*cut.duration:t,
-    soft:film?victory.soft:soft||prefersReducedMotion(),
-    volume:musicEnabled?musicVolume:0,seed:round.seed,side:stage===6||stage===9?ventSide(round):0});
+    soft:film?victory.soft:prefersReducedMotion(),
+    world,player,volume:musicEnabled?musicVolume:0,seed:round.seed,side:stage===6||stage===9?ventSide(round):0});
 }
 function tone(f,duration=.17,delay=0,end=f,level=.19){if(!audioContext||!soundEnabled)return;const at=audioContext.currentTime+delay,o=audioContext.createOscillator(),g=audioContext.createGain();o.type='sine';o.frequency.setValueAtTime(f,at);o.frequency.exponentialRampToValueAtTime(Math.max(20,end),at+duration);g.gain.setValueAtTime(.001,at);g.gain.exponentialRampToValueAtTime(level,at+.015);g.gain.exponentialRampToValueAtTime(.001,at+duration);o.connect(g);g.connect(master);o.start(at);o.stop(at+duration+.02);o.onended=()=>{o.disconnect();g.disconnect();};}
 function playGood(bonus=0){
@@ -128,7 +129,7 @@ function isTutorialRound(){
 }
 const clockText=seconds=>String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(Math.floor(seconds%60)).padStart(2,'0');
 function syncGentle(){
-  const reduced=prefersReducedMotion(),enabled=soft||reduced;
+  const reduced=prefersReducedMotion();
   // A motion change can arrive mid-shot. Finish that shot gently, even if
   // the OS preference is then switched back. Never relight the blackout.
   if(reduced&&cut){cut.reduced=true;cut.duration=.85;}
@@ -136,14 +137,15 @@ function syncGentle(){
     if(!victory.soft)soundscape?.close();
     victory.soft=true;victory.reduced=true;
   }
-  $('gentle').checked=enabled;$('gentle').disabled=reduced;
-  $('giant-note').textContent=tr(enabled?'gentleNote':'giantNote');
+  $('giant-note').textContent=tr(reduced?'gentleNote':'giantNote');
 }
 function chooseRoute(value){
   expedition=value;
+  $('guide-home-btn').textContent=value?fieldText.atlas[lang]:tr('guide');
+  if(!value)clearField();
   $('standard-btn').setAttribute('aria-pressed',String(!value));
   $('endless-btn').setAttribute('aria-pressed',String(value));
-  $('gentle-row').hidden=!value;syncGentle();
+  $('dive-warning').hidden=!value;syncGentle();
   $('intro-line').textContent=tr(value?'diveHint':'heroDesc');
 }
 function updateLanguage(){
@@ -172,7 +174,7 @@ function updateLanguage(){
   updateHUD();
   if(isTutorialRound())renderTutorial();
   if(mode==='results')renderResults();if(mode==='guide')renderGuideText();if(mode==='board')renderBoard();
-  $('loading-label').textContent=tr('loading');layoutDirty=true;
+  $('loading-label').textContent=tr('loading');layoutDirty=true;inputOptions();screenOptions();netUI();
 }
 function renderTurtle(){
   const config=turtleConfig(selectedTurtle);
@@ -180,12 +182,13 @@ function renderTurtle(){
   $('turtle-name').textContent=config[lang];$('turtle-latin').textContent=config.latin;$('turtle-description').textContent=config.description[lang];$('turtle-game-note').textContent=config.trait[lang];$('turtle-game-note').title=TURTLE_GAME_NOTE[lang];
 }
 function updateViewControls(){
-  const active=!cut&&(mode==='playing'||mode==='tutorial');
+  const active=!cut&&!round.snag&&(mode==='playing'||mode==='tutorial');
   const firstPerson=selectedView==='first';
   $('view-first').setAttribute('aria-pressed',String(firstPerson));
   $('view-overhead').setAttribute('aria-pressed',String(!firstPerson));
   $('touch-move').hidden=!active;
-  if(!active)touchKeys.clear();
+  if(!active){touchKeys.clear();centreStick();}
+  netUI();
 }
 function earnedCoralLight(){
   return round.outcome==='success'&&round.score>=CORAL_LIGHT_SCORE;
@@ -215,11 +218,14 @@ function screens(){
 // A late slowdown at a net can delay the final wave. Keep the player’s
 // instruments until even that wave has cleared the interaction plane.
 function quietWater(){
-  return !!round.endless&&round.stage===9&&round.time>=70&&mode==='playing'&&
+  // The end camera belongs to the dive clock. Pausing or opening the
+  // field guide must not rewind it to the shell and then jump back.
+  return !!round.endless&&round.stage===9&&round.time>=70&&
+    (round.status==='running'||round.status==='paused')&&
     !world.targets.some(t=>!t.eaten&&!t.consumed&&t.z<=2.5);
 }
 function diveHUD(){
-  const {stage,lap,misses,time,flow}=round;
+  const {stage,lap,misses,time,flow}=round;netUI();
   const depth=depthAt(stage,lap);
   hudText('goal-count',String(round.jellies));
   hudText('stage-num',String(stage+1).padStart(2,'0')+' / 10 · '+depth+' m');
@@ -230,9 +236,9 @@ function diveHUD(){
   if(hudCache.progress!==progress){$('timer-fill').style.width=progress+'%';hudCache.progress=progress;}
   document.body.classList.toggle('open-ocean',stage>=7);
   document.body.classList.toggle('dive-known',stage>0||time>9);
-  const active=flow.kind!=='calm',dir=flow.dx>0?' →':flow.dx<0?' ←':flow.dy>0?' ↑':flow.dy<0?' ↓':'';
+  const active=flow.kind!=='calm'&&!flow.net?.hit,dir=flow.dx>0?' →':flow.dx<0?' ←':flow.dy>0?' ↑':flow.dy<0?' ↓':'';
   const hot=flow.vent;
-  const cue=flow.vent?.hit?tr('ventHit'):flow.kind==='vent'?(hot.warning?tr('ventWarn',{n:(Math.max(1,Math.ceil(-hot.phase*10-1e-7))/10).toFixed(1)})+dir:tr('flow_vent')+dir):flow.net?.hit?tr('netSlow'):flow.net?.gap?tr('netGap'):(flow.warning&&!flow.net?tr('warning')+' · ':'')+tr('flow_'+flow.kind)+dir;
+  const cue=flow.vent?.hit?tr('ventHit'):flow.kind==='vent'?(hot.warning?tr('ventWarn',{n:(Math.max(1,Math.ceil(-hot.phase*10-1e-7))/10).toFixed(1)})+dir:tr('flow_vent')+dir):flow.net?.hit?'':flow.net?.gap?tr('netGap'):(flow.warning&&!flow.net?tr('warning')+' · ':'')+tr('flow_'+flow.kind)+dir;
   // Several formations can be visible. Describe the one the player is
   // reaching, never the next one spawning at the far edge of the fog.
   let focus=null;
@@ -246,7 +252,7 @@ function diveHUD(){
   const simple=!focus||['observe','choose','rest','rush'].includes(focus.beat)||focus.z< -25;
   $('encounter-cue').hidden=mode!=='playing'||!!cut||quietWater()||!active&&(simple||focus?.pulling||!!stageCardTime);
   $('milestone').hidden=!milestoneTime||active||noticeTime>0&&$('notice').classList.contains('bad');
-  hudText('speed-note',round.slow>0?(flow.net?.hit?tr('netSlow'):tr('slow')):tr('diveHint'));
+  hudText('speed-note',round.slow>0?tr('slow'):tr('diveHint'));
   if(cut){
     hudText('depth-from','↓ '+tr('diveNext')+'   /   '+String(stage+1).padStart(2,'0'));
     hudText('depth-value',diveDepth(cut)+' m');
@@ -294,9 +300,13 @@ function setCut(value){
   $('dive-veil').style.background=cut?.from===8?'#071529':cut?.from===5?'#123a50':'#0b354d';
   updateViewControls();
 }
-function reset(){setCut(null);hudCache.left=hudCache.progress=-1;victory=null;milestoneTime=0;$('milestone').hidden=true;encounterBeat='observe';round=newRound(selectedDifficulty,selectedTurtle);stageCardTime=0;mealFeedbackTime=0;$('stage-card').hidden=true;$('meal-feedback').hidden=true;player={x:0,y:0};vx=vy=0;keys.clear();world.guideEnabled=false;world.clearTargets();wave=0;trashCount=0;nextSpawn=0;noticeTime=0;noticeKey='';resultSaved=false;resultId='';lastMood='';$('notice').classList.remove('show');$('bite-prompt').hidden=true;$('hurt-flash').classList.remove('flash');$('streak-display').classList.remove('reward');lastInput=performance.now();}
+function reset(){clearField();setCut(null);hudCache.left=hudCache.progress=-1;victory=null;milestoneTime=0;$('milestone').hidden=true;encounterBeat='observe';round=newRound(selectedDifficulty,selectedTurtle);stageCardTime=0;mealFeedbackTime=0;$('stage-card').hidden=true;$('meal-feedback').hidden=true;player={x:0,y:0};vx=vy=0;keys.clear();world.guideEnabled=false;world.clearTargets();wave=0;trashCount=0;nextSpawn=0;noticeTime=0;noticeKey='';resultSaved=false;resultId='';lastMood='';$('notice').classList.remove('show');$('bite-prompt').hidden=true;$('hurt-flash').classList.remove('flash');$('streak-display').classList.remove('reward');lastInput=performance.now();}
 function goHome(){if(!world)return;if(booth)chooseRoute(false);reset();mode='home';world.setMode('home');screens();$('home').scrollTop=0;updateHUD();$('start-btn').focus({preventScroll:true});}
-function startTutorial(){if(!world)return;initAudio();reset();mode='tutorial';world.setMode('play');tutorialStep=0;tutorialMove=0;tutorialDone=false;screens();setupTutorial();document.activeElement?.blur();}
+// A cold graphics driver can spend a second compiling the first play frame.
+// Discard that time only while the opening scene is warming up. Losing
+// focus or hiding the page still pauses immediately in every state.
+let warmupLeft=0;
+function startTutorial(){if(!world)return;initAudio();reset();last=performance.now();warmupLeft=.45;mode='tutorial';world.setMode('play');tutorialStep=0;tutorialMove=0;tutorialDone=false;screens();setupTutorial();document.activeElement?.blur();}
 function setupTutorial(){
   world.clearTargets();player={x:0,y:0};vx=vy=0;tutorialDone=tutorialStep===2;keys.clear();noticeTime=0;$('notice').classList.remove('show');
   if(tutorialStep===1)world.spawn('jelly',1.8,.1,.7,.88,0);
@@ -305,9 +315,10 @@ function setupTutorial(){
 }
 function renderTutorial(){
   $('tutorial-card').dataset.step=String(tutorialStep);
-  $('tutorial-step').textContent=`0${tutorialStep+1} / 03`;$('tutorial-title').textContent=tr(`tut${tutorialStep}Title`);$('tutorial-text').textContent=tr(`tut${tutorialStep}Body`);$('tutorial-key').innerHTML=tr(tutorialDone&&tutorialStep<2?`tut${tutorialStep}Done`:`tut${tutorialStep}Key`);$('tutorial-next').disabled=!tutorialDone;$('tutorial-next').firstElementChild.textContent=tr(tutorialStep===2?'beginRound':'next');
+  $('tutorial-step').textContent=`0${tutorialStep+1} / 03`;$('tutorial-title').textContent=tr(`tut${tutorialStep}Title`);$('tutorial-text').textContent=tr(`tut${tutorialStep}Body`);$('tutorial-key').innerHTML=tr(tutorialDone&&tutorialStep<2?`tut${tutorialStep}Done`:`tut${tutorialStep}Key`);if(!tutorialStep&&!tutorialDone&&globalThis.matchMedia?.('(pointer:coarse),(hover:none)').matches)$('tutorial-key').textContent=tr(stickMode?'stickHint':'arrowHint');
+  $('tutorial-next').disabled=!tutorialDone;$('tutorial-next').firstElementChild.textContent=tr(tutorialStep===2?'beginRound':'next');
 }
-function beginCountdown(){if(!world)return;initAudio();reset();mode='countdown';world.setMode('play');countdownTime=3;lastCount=-1;screens();updateHUD();document.activeElement?.blur();}
+function beginCountdown(){if(!world)return;initAudio();reset();last=performance.now();warmupLeft=.45;mode='countdown';world.setMode('play');countdownTime=3;lastCount=-1;screens();updateHUD();document.activeElement?.blur();}
 function beginPlay(){mode='playing';startRound(round);if(expedition)beginEndless(round);nextSpawn=2.5;wave=0;world.spawn('jelly',0,.05,-18,.87,0);world.spawn('bag',-3,1.1,-26,.85,0);screens();updateHUD();showStageCard();}
 function pause(){if(!['playing','tutorial','countdown'].includes(mode))return;previousMode=mode;mode='paused';if(round.status==='running')round.status='paused';keys.clear();vx=vy=0;$('bite-prompt').hidden=true;screens();$('resume-btn').focus({preventScroll:true});}
 function resume(){if(mode!=='paused')return;mode=previousMode;if(mode==='playing')round.status='running';last=performance.now();keys.clear();screens();document.activeElement?.blur();}
@@ -326,7 +337,7 @@ function finish(){
     if(round.endless)diveBoard=updated;else board=updated;
     storageAvailable=save(round.endless?DIVE_KEY:BOARD_KEY,JSON.stringify(updated));resultSaved=true;}
   if(round.outcome==='abyss'){
-    victory={elapsed:0,abyss:true,special:false,reduced:prefersReducedMotion(),soft:soft||prefersReducedMotion()};
+    victory={elapsed:0,abyss:true,special:false,reduced:prefersReducedMotion(),soft:prefersReducedMotion()};
     mode='victory';world.setMode('victory');screens();
     document.activeElement?.blur();
     return;
@@ -385,13 +396,13 @@ function renderResults(){
     $('result-title').textContent=tr(round.outcome==='abyss'?'abyssTitle':round.outcome==='returned'?'returnTitle':'diveOver');
     $('result-subtitle').textContent=tr('diveEnd',{time:clockText(round.elapsed+1e-6),depth:depthAt(round.stage),n:round.missedTotal});
     $('result-difficulty').textContent=tr('difficulty_'+round.difficulty)+' · '+turtleConfig(round.species)[lang]+' · '+stageName;
-    const end=round.outcome==='abyss',burn=round.outcome==='scalded';
+    const end=round.outcome==='abyss',netLost=round.outcome==='tangled',burn=round.outcome==='scalded';
     if(end){
       $('result-eyebrow').textContent=stageName;
       $('result-subtitle').textContent=depthAt(round.stage)+' m';
     }
-    $('challenge-title').textContent=end?tr('reachedEnd'):burn?tr('ventLost'):round.outcome==='missed'?tr('missedOut'):tr('stage'+Math.min(9,round.stage+1));
-    $('challenge-tip').textContent=end?tr('finishBonus'):burn?tr('phaseHint6'):round.outcome==='missed'?tr('diveHint'):tr('phaseHint'+Math.min(9,round.stage+1));
+    $('challenge-title').textContent=end?tr('reachedEnd'):netLost?tr('netLost'):burn?tr('ventLost'):round.outcome==='missed'?tr('missedOut'):tr('stage'+Math.min(9,round.stage+1));
+    $('challenge-tip').textContent=end?tr('finishBonus'):netLost?tr('netTip'):burn?tr('phaseHint6'):round.outcome==='missed'?tr('diveHint'):tr('phaseHint'+Math.min(9,round.stage+1));
   }else{
   const challenge=nextChallenge(currentBoard(),round,resultId);
   $('challenge-title').textContent=tr(`challenge_${challenge.kind}`,{n:challenge.pointsNeeded,rank:challenge.targetRank});
@@ -469,14 +480,92 @@ function openPanel(next){
   if(!world||!['home','results','paused'].includes(mode))return false;
   panelReturn=mode;panelFocus=document.activeElement;mode=next;keys.clear();vx=vy=0;lastInput=performance.now();screens();return true;
 }
-function openGuide(type='jelly',variant=0){
-  if(!openPanel('guide'))return;guideType=type;guideVariant=variant;world.setGuide(type,variant);world.guideEnabled=true;renderGuideText();$('guide-close-btn').focus({preventScroll:true});
+let fieldOpen=false,fieldZone=-1,fieldId=FIELD_LIFE[0].id,unsealed=false;
+const fieldLabel=k=>fieldText[k][lang];
+const canStudy=()=>mode==='guide'&&expedition&&(panelReturn==='home'||!!round.endless);
+const inZone=()=>FIELD_LIFE.filter(e=>fieldZone<0||e.zones.includes(fieldZone));
+const areaName=i=>String(i+1).padStart(2,'0')+'  '+tr('stage'+i);
+function clearField(){
+  fieldOpen=false;unsealed=false;
+  $('field-tabs').hidden=$('field-page').hidden=$('sealed-sighting').hidden=true;
+  $('guide-screen').classList.toggle('atlas',false);
+  for(const id of ['field-zone','field-species','field-zones'])$(id).replaceChildren();
+  for(const id of ['field-title','field-count','field-note','field-kind'])$(id).textContent='';
+}
+function openGuide(type,variant=0){
+  if(!openPanel('guide'))return;
+  guideType=type??'jelly';guideVariant=variant;
+  world.guideEnabled=true;unsealed=false;
+  fieldZone=panelReturn==='paused'&&round.endless?round.stage:-1;
+  fieldId=inZone()[0].id;
+  if(canStudy()&&!type)showSpecies(fieldId);
+  else chooseGuide(guideType,guideVariant);
+  $('guide-close-btn').focus({preventScroll:true});
+}
+function fieldOption(el,value,label){
+  const opt=document.createElement('option');opt.value=String(value);opt.textContent=label;el.appendChild(opt);
+}
+function renderField(){
+  if(!canStudy())return;
+  const entries=inZone(),entry=entries.find(e=>e.id===fieldId)??entries[0];
+  const secret=e=>!unsealed&&e.id==='veilfin',sealed=secret(entry);
+  const zones=$('field-zone'),species=$('field-species');
+  zones.replaceChildren();species.replaceChildren();
+  fieldOption(zones,-1,fieldLabel('all'));
+  for(let i=0;i<10;i++)fieldOption(zones,i,areaName(i));
+  zones.value=String(fieldZone);zones.setAttribute('aria-label',fieldLabel('habitat'));
+  for(const e of entries)fieldOption(species,e.id,secret(e)?fieldLabel('mystery'):e.name[lang]);
+  species.value=entry.id;species.setAttribute('aria-label',fieldLabel('pick'));
+  $('field-count').textContent=String(entries.indexOf(entry)+1).padStart(2,'0')+'   /   '+String(entries.length).padStart(2,'0');
+  $('field-prev').setAttribute('aria-label',fieldLabel('back'));
+  $('field-next').setAttribute('aria-label',fieldLabel('next'));
+  $('field-kind').textContent=fieldLabel(sealed?'dive':entry.group);
+  $('field-title').textContent=sealed?fieldLabel('mystery'):entry.name[lang];
+  $('field-note').textContent=sealed?fieldLabel('mysteryNote'):entry.note[lang];
+  $('field-reveal').hidden=!sealed;$('field-reveal').textContent=fieldLabel('reveal');
+  $('sealed-sighting').hidden=!sealed;
+  $('rotate-caption').hidden=$('field-observed').hidden=sealed;
+  $('guide-viewport').setAttribute('aria-label',sealed?fieldLabel('mystery'):entry.name[lang]+' · '+tr('guideControls'));
+  const box=$('field-zones');box.replaceChildren();
+  if(!sealed){
+    for(const i of entry.zones.length===10?[-1]:entry.zones){
+      const node=document.createElement('span');
+      node.textContent=i<0?fieldLabel('all'):areaName(i);box.appendChild(node);
+    }
+  }
+}
+function showSpecies(id){
+  if(!canStudy())return;
+  const entries=inZone(),entry=entries.find(e=>e.id===id)??entries[0];
+  fieldOpen=true;fieldId=entry.id;
+  world.setSpecimen(!unsealed&&fieldId==='veilfin'?null:fieldId,prefersReducedMotion());
+  renderGuideText();$('field-page').scrollTop=0;renderElapsed=renderPhase=1/30;
+}
+function turnField(step){
+  if(!canStudy()||!fieldOpen)return;
+  const entries=inZone(),pos=entries.findIndex(e=>e.id===fieldId);
+  showSpecies(entries[(pos+step+entries.length)%entries.length].id);
 }
 function renderGuideText(){
+  const deep=canStudy();
+  if(!deep)clearField();
+  $('guide-screen').classList.toggle('atlas',deep);
+  $('guide-screen').setAttribute('aria-labelledby',fieldOpen?'field-title':'guide-title');
+  $('guide-eye').textContent=deep?fieldLabel('atlas'):tr('guideEye');
+  $('field-tabs').hidden=!deep;$('field-tabs').setAttribute('aria-label',fieldLabel('atlas'));
+  $('drift-tab').textContent=fieldLabel('drift');$('life-tab').textContent=fieldLabel('life');
+  $('life-tab').setAttribute('aria-pressed',String(fieldOpen));
+  $('drift-tab').setAttribute('aria-pressed',String(!fieldOpen));
+  $('field-page').hidden=!fieldOpen;$('guide-manual').hidden=fieldOpen;
+  $('guide-pin-1').hidden=$('guide-pin-2').hidden=fieldOpen;
+  layoutDirty=true;
+  if(fieldOpen){renderField();return;}
+  $('sealed-sighting').hidden=true;$('rotate-caption').hidden=false;
+  $('guide-viewport').setAttribute('aria-label',tr('guideControls'));
   document.querySelectorAll('[data-guide-type]').forEach(b=>{b.textContent=tr(`name_${b.dataset.guideType}`);b.setAttribute('aria-pressed',String(b.dataset.guideType===guideType));});
   $('guide-kind').textContent=tr(isFood(guideType)?'foodLabel':'trashLabel');$('guide-title').textContent=tr(`name_${guideType}`);$('guide-clue-1').textContent=tr(`clue1_${guideType}`);$('guide-clue-2').textContent=tr(`clue2_${guideType}`);$('guide-detail').textContent=tr(`detail_${guideType}`);$('guide-tip').textContent=tr(`tip_${guideType}`);$('guide-variant').textContent=tr('variant',{n:guideVariant+1});layoutDirty=true;
 }
-function chooseGuide(type,variant=0){guideType=type;guideVariant=variant;world.setGuide(type,variant);renderGuideText();renderElapsed=renderPhase=1/30;}
+function chooseGuide(type,variant=0){fieldOpen=false;guideType=type;guideVariant=variant;world.setGuide(type,variant);renderGuideText();renderElapsed=renderPhase=1/30;}
 function openBoard(){if(!openPanel('board'))return;boardDifficulty=panelReturn==='results'?round.difficulty:selectedDifficulty;boardSpecies=panelReturn==='results'?round.species:selectedTurtle;renderBoard();$('board-close-btn').focus({preventScroll:true});}
 function renderBoard(){
   const b=currentBoard();$('board-date').textContent=(expedition?tr('endless')+' · ':'')+tr('boardDate',{date:b.day});
@@ -497,11 +586,110 @@ function renderBoard(){
   $('board-empty').hidden=entries.length>0;$('board-storage-note').hidden=storageAvailable;
 }
 function closePanel(){
-  if(!['guide','board'].includes(mode))return;world.guideEnabled=false;world.guideDragging=false;mode=panelReturn;lastInput=performance.now();
+  if(!['guide','board'].includes(mode))return;clearField();world.guideEnabled=false;world.guideDragging=false;mode=panelReturn;lastInput=performance.now();
   if(mode==='results'){world.setGuide(reviewModel,round.mistakeVariants[reviewModel]??0);renderResults();}
   screens();panelFocus?.focus({preventScroll:true});last=performance.now();
 }
-async function fullscreen(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();}catch{showToast('fullscreenFail');}}
+const stick={id:null,x:0,y:0};
+let stickMode=saved('turtle-controls','stick')!=='arrows';
+function centreStick(){
+  stick.id=null;stick.x=stick.y=0;
+  $('joystick-thumb').style.transform='';
+  $('joystick').classList.remove('dragging');
+}
+function inputOptions(){
+  document.body.classList.toggle('stick-enabled',stickMode);
+  for(const id of ['control-toggle','pause-control']){
+    $(id).textContent=tr(stickMode?'stickLabel':'arrowsLabel');
+    $(id).setAttribute('aria-label',tr(stickMode?'toArrows':'toStick'));
+  }
+  if(mode==='tutorial')renderTutorial();
+}
+function driveStick(e){
+  if(stick.id!==e.pointerId)return;
+  const rect=$('joystick').getBoundingClientRect(),r=rect.width*.345;
+  if(!r)return centreStick();
+  const x=(e.clientX-rect.left-rect.width/2)/r,y=(e.clientY-rect.top-rect.height/2)/r;
+  const m=Math.hypot(x,y),force=Math.min(1,Math.max(0,(m-.13)/.75));
+  const snapX=Math.abs(x)<Math.abs(y)*.15,snapY=Math.abs(y)<Math.abs(x)*.15;
+  const norm=Math.hypot(snapX?0:x,snapY?0:y)||1;
+  stick.x=snapX?0:x*force/norm;stick.y=snapY?0:-y*force/norm;
+  const reach=r/Math.max(m,1);
+  $('joystick-thumb').style.transform='translate('+x*reach+'px,'+y*reach+'px)';
+}
+function bindStick(){
+  const pad=$('joystick');
+  pad.onpointerdown=e=>{
+    if(stick.id!==null||e.button!==0||!stickMode||$('touch-move').hidden)return;
+    e.preventDefault();stick.id=e.pointerId;pad.setPointerCapture(e.pointerId);
+    pad.classList.add('dragging');driveStick(e);
+  };
+  pad.onpointermove=driveStick;
+  pad.onlostpointercapture=pad.onpointercancel=pad.onpointerup=e=>{if(e.pointerId===stick.id)centreStick();};
+  for(const id of ['control-toggle','pause-control'])$(id).onclick=()=>{
+    stickMode=!stickMode;centreStick();touchKeys.clear();inputOptions();
+    save('turtle-controls',stickMode?'stick':'arrows');showToast(stickMode?'stickLabel':'arrowsLabel');
+  };
+  window.addEventListener('resize',()=>{centreStick();touchKeys.clear();});
+}
+const fullActive=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+let fitScreen=false,fullPending=false;
+function screenOptions(){
+  const active=fullActive()||fitScreen;
+  for(const id of ['fullscreen-btn','play-fullscreen','pause-fullscreen']){
+    const b=$(id),label=tr(active?'exitFull':'fullscreen');
+    b.setAttribute('aria-pressed',String(active));b.title=label;b.setAttribute('aria-label',label);
+    if(id==='pause-fullscreen')b.textContent=label;
+  }
+  if(fullActive())fitScreen=false;
+  document.body.classList.toggle('screen-fit',fitScreen);
+  layoutDirty=true;
+}
+async function fullscreen(){
+  const root=document.documentElement;
+  if(fullPending)return;
+  if(fitScreen){fitScreen=false;screenOptions();return;}
+  fullPending=true;
+  try{
+    if(fullActive()){
+      const exit=document.exitFullscreen||document.webkitExitFullscreen;
+      await exit.call(document);
+    }else if(root.requestFullscreen&&document.fullscreenEnabled!==false){
+      try{await root.requestFullscreen({navigationUI:'hide'});}
+      catch(error){if(error?.name!=='TypeError')throw error;await root.requestFullscreen();}
+    }else if(root.webkitRequestFullscreen&&document.webkitFullscreenEnabled!==false){
+      await root.webkitRequestFullscreen();
+    }else throw Error('No document fullscreen');
+  }catch{
+    if(!fullActive()){
+      fitScreen=true;
+      showToast(/iPhone|iPad|iPod/.test(globalThis.navigator?.userAgent||'')?'iosFull':'fitFull');
+    }else showToast('fullscreenFail');
+  }finally{fullPending=false;screenOptions();}
+}
+function netUI(){
+  const snag=round.snag,active=!!snag&&mode==='playing';
+  $('snare').hidden=!active;
+  document.body.classList.toggle('caught-in-net',active);
+  if(!active)return;
+  hudText('tug-count',snag.pulls+' / '+snag.goal);
+  hudText('tug-time',(Math.ceil(snag.left*10)/10).toFixed(1)+' s');
+  $('net-clock').style.transform='scaleX('+snag.left/snag.limit+')';
+  $('net-fibres').style.opacity=.93-.58*snag.pulls/snag.goal;
+  $('snare').classList.toggle('urgent',snag.left<1.5);
+}
+function pullFree(){
+  if(mode!=='playing'||!tugNet(round))return;
+  lastInput=performance.now();
+  if(round.snag){
+    tone(215+round.snag.pulls*69,.105,0,360+round.snag.pulls*70,.14);
+    if(!prefersReducedMotion())$('net-fibres').animate?.([{transform:'scale(1.09) rotate(1deg)'},{transform:'scale(1)'}],{duration:190});
+  }else{
+    tone(502,.18,0,890);tone(756,.18,.1,1200);notice('netFree',false,1.05);
+    keys.clear();updateViewControls();
+  }
+  netUI();
+}
 function trapFocus(e){
   const id={paused:'pause-screen',results:'results',guide:'guide-screen',board:'board-screen',error:'error-screen'}[mode];if(e.code!=='Tab'||!id)return;
   const items=[...$(id).querySelectorAll('button:not([disabled]),select:not([disabled]),a[href],[tabindex="0"]')].filter(x=>!x.hidden&&x.getClientRects().length);
@@ -531,7 +719,10 @@ function bind(){
   bindViewControls();
   $('standard-btn').onclick=()=>chooseRoute(false);
   $('endless-btn').onclick=()=>chooseRoute(true);
-  $('gentle').onchange=()=>{soft=$('gentle').checked;syncGentle();save('turtle-gentle',soft?'on':'off');};
+  bindStick();
+  $('tug-net').onclick=e=>{e.currentTarget.blur();pullFree();};
+  $('play-fullscreen').onclick=$('pause-fullscreen').onclick=e=>{fullscreen();e.currentTarget.blur();};
+  for(const ev of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,screenOptions);
   $('surface-btn').onclick=()=>{if(mode==='paused'&&returnDive(round))finish();};
   for(const id of TURTLE_IDS)$(`turtle-${id}`).onclick=()=>{if(mode!=='home')return;selectedTurtle=id;round.species=id;save('turtle-species',id);world?.setTurtle(id);renderTurtle();};
   for(const id of Object.keys(DIFFICULTIES)){$(`difficulty-${id}`).onclick=()=>{selectedDifficulty=id;save('turtle-difficulty',id);round=newRound(id,selectedTurtle);renderDifficulty();updateHUD();};$(`board-${id}`).onclick=()=>{boardDifficulty=id;renderBoard();};}
@@ -551,12 +742,26 @@ function bind(){
   $('guide-close-btn').onclick=closePanel;$('board-close-btn').onclick=closePanel;
   for(const id of ['board-home-btn','board-result-btn','result-rank'])$(id).onclick=openBoard;
   document.querySelectorAll('[data-guide-type]').forEach(b=>b.onclick=()=>chooseGuide(b.dataset.guideType));
+  $('life-tab').onclick=()=>showSpecies(fieldId);
+  $('drift-tab').onclick=()=>chooseGuide(guideType,guideVariant);
+  $('field-zone').onchange=e=>{
+    if(!canStudy())return;
+    const v=Number(e.currentTarget.value);fieldZone=Number.isInteger(v)&&v>=0&&v<10?v:-1;
+    showSpecies(inZone()[0].id);
+  };
+  $('field-species').onchange=e=>showSpecies(e.currentTarget.value);
+  $('field-prev').onclick=()=>turnField(-1);$('field-next').onclick=()=>turnField(1);
+  $('field-reveal').onclick=()=>{
+    if(!canStudy()||!fieldOpen||fieldId!=='veilfin')return;
+    unsealed=true;showSpecies(fieldId);$('field-reset').focus({preventScroll:true});
+  };
+  $('field-reset').onclick=()=>showSpecies(fieldId);
   $('guide-variant-btn').onclick=()=>chooseGuide(guideType,(guideVariant+1)%3);$('guide-reset-btn').onclick=()=>world.setGuide(guideType,guideVariant);
   let pointer=null;
   $('guide-viewport').onpointerdown=e=>{if(!world)return;pointer={id:e.pointerId,x:e.clientX,y:e.clientY};world.guideDragging=true;e.currentTarget.setPointerCapture(e.pointerId);e.currentTarget.focus();};
   $('guide-viewport').onpointermove=e=>{if(!pointer||pointer.id!==e.pointerId)return;world.rotateGuide(e.clientX-pointer.x,e.clientY-pointer.y);pointer.x=e.clientX;pointer.y=e.clientY;};
   const endDrag=()=>{pointer=null;if(world)world.guideDragging=false;};$('guide-viewport').onpointerup=endDrag;$('guide-viewport').onpointercancel=endDrag;$('guide-viewport').onlostpointercapture=endDrag;
-  $('booth-btn').onclick=async()=>{endReel();lastInput=performance.now();booth=!booth;save('turtle-booth',booth?'on':'off');initAudio();updateLanguage();showToast(booth?'boothOn':'boothOff');document.activeElement?.blur();if(booth&&!document.fullscreenElement)await fullscreen();};
+  $('booth-btn').onclick=async()=>{endReel();lastInput=performance.now();booth=!booth;save('turtle-booth',booth?'on':'off');initAudio();updateLanguage();showToast(booth?'boothOn':'boothOff');document.activeElement?.blur();if(booth&&!fullActive()&&!fitScreen)await fullscreen();};
   $('brand-home').onclick=e=>{e.preventDefault();if(['playing','tutorial','countdown'].includes(mode))pause();else if(mode==='home')goHome();};
   for(const id of languageSelectors)$(id).onchange=e=>{
     const chosen=e.currentTarget.value;
@@ -582,10 +787,17 @@ function bind(){
     if(e.code==='Escape'){e.preventDefault();if(['guide','board'].includes(mode))closePanel();else if(mode==='victory'&&!e.repeat)showResults();else if(mode==='paused')resume();else pause();return;}
     if(mode==='guide'&&document.activeElement===$('guide-viewport')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code)){e.preventDefault();world.rotateGuide(e.code==='ArrowLeft'?-12:e.code==='ArrowRight'?12:0,e.code==='ArrowUp'?-10:e.code==='ArrowDown'?10:0);return;}
     if((e.code==='KeyR'&&mode==='results')||(e.code==='Enter'&&['home','results'].includes(mode)&&!['BUTTON','A','INPUT'].includes(document.activeElement?.tagName))){e.preventDefault();if(!e.repeat)beginCountdown();return;}
+    if(mode==='playing'&&round.snag&&e.code==='Space'){
+      e.preventDefault();if(!e.repeat&&!keys.has('Space')){keys.add('Space');pullFree();}
+      return;
+    }
     if(cut||!['playing','tutorial'].includes(mode)||document.activeElement?.tagName==='INPUT')return;
     if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space'].includes(e.code))e.preventDefault();if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.code))keys.add(e.code);
   });
-  document.addEventListener('keyup',e=>keys.delete(e.code));
+  document.addEventListener('keyup',e=>{
+    if(e.code==='Space'&&round.snag&&mode==='playing')e.preventDefault?.();
+    keys.delete(e.code);
+  });
   for(const event of ['pointerdown','pointermove','wheel'])document.addEventListener(event,e=>{
     lastInput=performance.now();
     if(event!=='pointerdown'&&e?.buttons!==1)endReel();
@@ -615,7 +827,7 @@ function startDescent(){
   world.clearTargets();wave=0;nextSpawn=round.stage<3?2.4:3;
   encounterBeat=round.stage===1?'choose':'rush';
   noticeTime=mealFeedbackTime=milestoneTime=stageCardTime=0;$('notice').classList.remove('show');
-  setCut({from,lap,award,p:0,soft,reduced,duration:reduced?.85:from===8?6:3.55});
+  setCut({from,lap,award,p:0,soft:reduced,reduced,duration:reduced?.85:from===8?6:3.55});
   music?.duck(1.4);
   if(from<7){tone(370,1.18,0,96);tone(592,.84,.18,148);}
   updateHUD();
@@ -653,15 +865,25 @@ function updateSimulation(dt){
     if(mode==='playing'){
       const stage=round.stage;
       if(round.endless){
-        const previous=round.flow;
+        const previous=round.flow,held=!!round.snag;
         const injuries=round.injuries;
         diveBoundary=tickEndless(round,dt,player);
+        if(held||round.snag){
+          if(!held){
+            keys.clear();vx=vy=0;document.activeElement?.blur();world.aim(null);soundscape?.close();
+            tone(185,.32,0,69);music?.duck(1.5);updateViewControls();
+          }else if(!round.snag){
+            playBad();keys.clear();updateViewControls();
+            notice('netTimeout',true,1.2);
+            if(round.status==='finished')finish();
+          }
+          return;
+        }
         if(round.injuries>injuries){
           playBad();notice('ventHit',true,1.6);$('hurt-flash').classList.add('flash');
           if(round.status==='finished'){finish();return;}
         }
         if(round.flow.warning&&!previous.warning&&round.flow.kind!=='vent')tone(round.flow.kind==='wake'?92:288,.65,0,round.flow.kind==='wake'?42:388);
-        if(round.flow.net?.hit&&!previous.net?.hit){tone(180,.27,0,80);notice('netSlow',true,1.1);}
         if(!diveBoundary&&(nextSpawn-=dt)<=0)nextSpawn+=spawnWave();
       }else{
       tickRound(round,dt);
@@ -673,8 +895,9 @@ function updateSimulation(dt){
       const left=keys.has('KeyA')||keys.has('ArrowLeft')||touchKeys.has('KeyA');
       const up=keys.has('KeyW')||keys.has('ArrowUp')||touchKeys.has('KeyW');
       const down=keys.has('KeyS')||keys.has('ArrowDown')||touchKeys.has('KeyS');
-      const ix=Number(right)-Number(left),iy=Number(up)-Number(down);
-      const normal=ix&&iy?Math.SQRT1_2:1,speed=round.slow>0?3.8:6.2;
+      const useStick=stick.id!==null;
+      const ix=useStick?stick.x:Number(right)-Number(left),iy=useStick?stick.y:Number(up)-Number(down);
+      const normal=1/Math.max(1,Math.hypot(ix,iy)),speed=round.slow>0?3.8:6.2;
       vx=steer(vx,ix,speed*normal,dt,round.species);
       vy=steer(vy,iy,speed*normal,dt,round.species);
       player.current=round.endless?round.flow.x:round.stage===2?tide(round):0;
@@ -740,7 +963,12 @@ function attract(now){
 }
 function frame(now){
   const profiling=profileEnabled&&!document.hidden,workStart=profiling?performance.now():0;
-  const raw=Math.max(0,(now-last)/1000);last=now;
+  // A queued animation callback may predate the click that finished loading a scene.
+  let raw=Math.max(0,(now-last)/1000);last=Math.max(last,now);
+  if(warmupLeft>0 && (mode==='tutorial'||mode==='countdown') && !document.hidden){
+    if(raw>1){raw=0;warmupLeft=0;}
+    else warmupLeft=Math.max(0,warmupLeft-raw);
+  }
   // A stalled/hidden window must not consume a round while the player cannot react.
   if(raw>1)pause();
   // During a dive, a driver or OS stall must not leap over an eruption
@@ -753,7 +981,7 @@ function frame(now){
   if(!frozen){const steps=Math.ceil(dt/.05);for(let i=0;i<steps;i++)updateSimulation(dt/steps);}
   if(mode==='victory')advanceVictory(dt);
   toastTime=Math.max(0,toastTime-dt);if(!toastTime)$('toast').classList.remove('show');
-  const autoActive=['playing','tutorial'].includes(mode),pulling=world.targets.some(t=>t.pulling&&!t.eaten);
+  const autoActive=!round.snag&&['playing','tutorial'].includes(mode),pulling=world.targets.some(t=>t.pulling&&!t.eaten);
   const showPull=round.endless?pulling&&round.elapsed<9&&!stageCardTime:pulling||world.biteTime>0;
   $('bite-prompt').hidden=!(autoActive&&showPull);hudText('bite-label',tr(pulling?'bitePrompt':'swallowed'));
   scoreFrame();
@@ -772,8 +1000,8 @@ function frame(now){
     // Animations still receive only time since the last actual submission.
     renderPhase=renderPhase>=2*renderInterval?0:Math.max(0,renderPhase-renderInterval);
     const renderDt=renderElapsed;renderElapsed=0;const renderStart=performance.now(),renderFrameBefore=profiling?(world.renderer.info?.render?.frame??0):0;
-    const dive=round.endless&&round.status!=='finished'?{time:round.time,seed:round.seed,elapsed:round.elapsed,lap:round.lap,flow:round.flow,quiet:quietWater(),soft:soft||prefersReducedMotion()}:null;
-    world.update(renderDt,attract(now)??{countdown:mode==='countdown'||mode==='paused'&&previousMode==='countdown',expedition,routeTime:round.elapsed-[0,30,75][Math.min(2,round.stage)],player,vx,vy,autoActive,cut,dive,endlessHome:mode==='home'&&expedition,paused:frozen,moving:mode==='playing',speed:dive?endlessSpeed(round):stageSpeed(round.stage,round.difficulty)*(round.slow>0?.48:1),slow:round.slow>0,stage:round.stage,guideRect,reviewRect,view:selectedView,victory});
+    const dive=round.endless&&round.status!=='finished'?{time:round.time,seed:round.seed,elapsed:round.elapsed,lap:round.lap,flow:round.flow,snag:round.snag,quiet:quietWater(),soft:prefersReducedMotion()}:null;
+    world.update(renderDt,attract(now)??{countdown:mode==='countdown'||mode==='paused'&&previousMode==='countdown',expedition,routeTime:round.elapsed-[0,30,75][Math.min(2,round.stage)],player,vx,vy,autoActive,cut,dive,endlessHome:mode==='home'&&expedition,paused:frozen,moving:mode==='playing'&&!round.snag,speed:round.snag?0:dive?endlessSpeed(round):stageSpeed(round.stage,round.difficulty)*(round.slow>0?.48:1),slow:round.slow>0,stage:round.stage,guideRect,reviewRect,view:selectedView,victory});
     if(profiling)profileRenders+=Math.max(0,(world.renderer.info?.render?.frame??0)-renderFrameBefore);
     if(performanceMonitor.sample({dt:renderDt,workMs:performance.now()-renderStart,active:mode==='playing',visible:!document.hidden,highQuality})&&world.applyAdaptiveQuality())showToast('qualityAdaptive');
   }
@@ -781,7 +1009,7 @@ function frame(now){
     const duration=victory.abyss?ABYSS_SECONDS:victory.reduced?VICTORY_REDUCED_SECONDS:victory.special?SPECIAL_VICTORY_SECONDS:VICTORY_SECONDS;
     if(victory.elapsed>=duration)showResults();
   }
-  if(mode==='guide')updatePins('guide',guideRect);if(mode==='results')updatePins('review',reviewRect);if(mode==='playing'&&submit)updateHUD();
+  if(mode==='guide'&&!fieldOpen)updatePins('guide',guideRect);if(mode==='results')updatePins('review',reviewRect);if(mode==='playing'&&submit)updateHUD();
   if(profiling){
     profileSeconds+=raw;profileFrames++;profileWorkMs+=performance.now()-workStart;profileMaxGapMs=Math.max(profileMaxGapMs,raw*1000);if(raw>.1)profileSlowFrames++;
     if(profileSeconds>=10){document.body.dataset.frameSample=JSON.stringify({mode,quality:highQuality?'HQ':'LQ',seconds:+profileSeconds.toFixed(2),fps:+(profileFrames/profileSeconds).toFixed(1),renderFps:+(profileRenders/profileSeconds).toFixed(1),workMs:+(profileWorkMs/profileFrames).toFixed(2),maxGapMs:+profileMaxGapMs.toFixed(1),over100ms:profileSlowFrames,viewport:[innerWidth,innerHeight]});console.info('Turtle frame sample',document.body.dataset.frameSample);profileSeconds=0;profileFrames=0;profileSlowFrames=0;profileWorkMs=0;profileMaxGapMs=0;profileRenders=0;}

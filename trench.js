@@ -1,5 +1,5 @@
-import {TAU,add,V,shade,mix,randomSource} from './marine.js?v=4.0.0';
-import {depth,span,polar,strata,anchoredLife} from './relief.js?v=4.0.0';
+import {TAU,add,V,shade,mix,randomSource} from './marine.js?v=4.0.0-release';
+import {depth,span,polar,strata,anchoredLife} from './relief.js?v=4.0.0-release';
 const {sin,cos,PI,sqrt,abs}=Math;
 const ivory=0xc5c1af,enamel=0xebe4ca,dusk=0x635a59;
 export function polyps(b,r,p,R){
@@ -158,7 +158,7 @@ function driftHeight(x,z){
 }
 // Osedax-like feeding plumes grow in small patches in the joint recesses.
 // The wiggle belongs to the feather tips only. Their roots stay on the bone.
-function boneGarden(b,r,p,s,scale){
+export function boneGarden(b,r,p,s,scale){
   const tint=r()<.69?0xb33026:0xd05b2a;
   for(let j=0;j<12;j++){
     const root=polar(p,2.39*j,.42*scale*r(),-.08*scale);
@@ -382,7 +382,7 @@ function escarpment(b,stageTime,side){
     b.v(p,shade(v<.036?0x526b95:v<.14?0x343e7a:0x203454,fissure));
   });
 }
-function lanternWeed(b,r,p){
+export function lanternWeed(b,r,p){
   for(let i=0;i<14;i++){
     const q=polar(p,i*2.39,r()*.88),tip=add(q,[.053,r()*.73+.17,.09]);
     b.rod(q,tip,.027,0x496a87,.013,4,.28,0,.29);

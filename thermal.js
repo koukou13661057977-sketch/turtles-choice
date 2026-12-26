@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.js';
-import {TAU,add,meshKit,mix,randomSource,shade} from './marine.js?v=4.0.0';
-import {span,polar,strata,depth,anchoredLife} from './relief.js?v=4.0.0';
-import {anchor,berth,ROUTE_SPEED} from './course.js?v=4.0.0';
+import {TAU,add,meshKit,mix,randomSource,shade} from './marine.js?v=4.0.0-release';
+import {span,polar,strata,depth,anchoredLife} from './relief.js?v=4.0.0-release';
+import {anchor,berth,ROUTE_SPEED} from './course.js?v=4.0.0-release';
 const {sin,cos,PI,abs,sqrt,exp}=Math;
 const {clamp,smoothstep}=T.MathUtils;
 export function quill(b,r,p,H,c,large){
@@ -122,6 +122,31 @@ function gardenSlope(b,i){
     }
   }
 }
+export function blueBell(b,r,[x,y,d],detail=2){
+  const large=detail===2,medium=detail===1;
+  const segments=large?36:medium?24:12,steps=large?8:medium?5:3;
+  // The scalloped mantle shares its edge with the roots of the trailing arms.
+  const cap=(a,u)=>{
+    const radius=(.006+.347*Math.sin(u*PI*.53))*(1+.033*Math.cos(12*a));
+    return [x+radius*cos(a),y+.315*cos(u*PI*.5)+u**4*(.024*cos(12*a)-.041),d+radius*sin(a)];
+  };
+  b.grid(segments,large?8:medium?5:3,(u,v,j)=>{
+    const a=u*TAU,band=j%Math.max(2,segments/12)===0;
+    b.v(cap(a,v),v===1?0x97fffa:band?0x81e7f8:v>.46?0x4959e7:0x46adfb,band?.96:.69);
+  });
+  b.ball([x,y+.038,d],[.209,.101,.207],0x874cff,.7,large?13:8,large?7:4);
+  for(let k=0;k<12;k+=large?1:medium?2:3){
+    const a=k*TAU/12,start=cap(a,1);
+    const length=.26+(k%2?.14:.42)+.127*sin(k*7.51);
+    const path=span(steps+1,j=>{
+      const u=j/steps;
+      return add(start,[u*(-.14*cos(a)+.065*sin(6*u+k)),-u*length,u*(-.13*sin(a)+.062*cos(6*u+k))]);
+    });
+    b.tube(path,path.map((_,i)=>.014-i*.0112/steps),path.map((_,i)=>i>.75*steps?0x93f6ff:i<.375*steps?0x798aff:0x6956ed),large?4:3,.81,path.map((_,i)=>i*.44/steps));
+    if(large)b.ball(path[steps],.013,0xbffff3,.97,6,3,.44);
+  }
+  b.point([x,y+.136,d],0x276afa,2.34,4);
+}
 export function blueGarden(b,r,from,to){
   for(let i=from;i<to;i++){
     gardenSlope(b,i);
@@ -157,12 +182,8 @@ export function blueGarden(b,r,from,to){
       for(let j=0;j<12;j++){
         const sign=j%2?1:-1;
         const [x,y,d]=[sign*(10+14*r()),-11+r()*23,z-6*r()];
-        b.stone([[x,y,d,.37,.33,0x4165dd],[x,y+.21,d,.28,.26,0x6bcaff],[x,y+.29,d,.13,.12,0x99f9ff]],9,.04,.82);
-        for(let k=0;k<5;k++){
-          const w=polar([x,y,d],k*TAU/5,.2);
-          b.rod(w,add(w,[.11*sin(k),-.31-r()*.43,.14*cos(k)]),.02,0x564eed,.009,4,.84,0,.63);
-        }
-        b.point([x,y+.136,d],0x276afa,2.34,4);
+        // Fine arms are subpixel on the far bank. Keep all bells and the same light anchors.
+        blueBell(b,r,[x,y,d],b.coarse?0:Math.hypot(x,y)>15?1:2);
       }
     }
   }
@@ -545,12 +566,13 @@ function mouth(){
         float knot=sin(9.*u-2.*beat+4.*v)*sin(19.*u+11.*v-6.*beat);
         float froth=.47+.28*sin(13.*u-4.*v+3.3*beat)+.18*knot;
         float cut=smoothstep(.49,.96,v-.18*knot-.11*froth);
-        float crest=(1.-smoothstep(.014,.14,1.-v))*(.23+.77*smoothstep(-.48,.41,stream));
+        float crest=(1.-smoothstep(.014,.19,1.-v))*(.23+.77*smoothstep(-.48,.41,stream));
         float riseGate=1.-.87*cut;
         float heatColumn=(.127*(1.-v)+.24*thread*(.5+.69*rise)+.097*fine+.082*froth*rise)*riseGate;
         float fade=(.36+.64*heat)*(heatColumn+.43*crest+.081*smoothstep(.68,1.,v)*thread);
         vec3 c=mix(vec3(1.,.18,.014),vec3(1.,.89,.32),.41*thread+.36*rise+.28*crest);
-        gl_FragColor=vec4(c,fade*(1.-.37*gentle));
+        float edge=1.-smoothstep(.72+.105*froth+.045*knot,1.,v);
+        gl_FragColor=vec4(c,fade*edge*(1.-.37*gentle));
       }`
   }));
   root.add(guide);
@@ -636,5 +658,5 @@ export function createThermal(scene,sharedLight){
     }
     return impulse;
   }
-  return {root,update,hide(){root.visible=false;glow.intensity=0;}};
+  return {root,sunken:distant,update,hide(){root.visible=false;glow.intensity=0;}};
 }

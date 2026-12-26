@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.js';
-import {createTurtleModel,animateTurtle,createMoonModel,animateJelly} from '../models.js?v=4.0.0';
-import {createPenguinFactory} from './penguin.js?v=4.0.0';
+import {createTurtleModel,animateTurtle,createMoonModel,animateJelly} from '../models.js?v=4.0.0-release';
+import {createPenguinFactory} from './penguin.js?v=4.0.0-release';
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
 function portrait(canvas,polar){
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});

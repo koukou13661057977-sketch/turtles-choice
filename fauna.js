@@ -1,5 +1,6 @@
+import {makeRadiance,localGlow} from './radiance.js?v=4.0.0-release';
 import * as T from './vendor/three.module.js';
-import {meshKit,randomSource,shade,TAU,V,add} from './marine.js?v=4.0.0';
+import {meshKit,randomSource,shade,TAU,V,add} from './marine.js?v=4.0.0-release';
 
 const {sin,cos,PI,abs,pow,sqrt}=Math;
 const {clamp,smoothstep}=T.MathUtils;
@@ -62,7 +63,7 @@ function makeFishBody(b,name,hi){
     }else if(name==='cardinal'&&abs(h)<.18)c=0x872052;
     return c;
   };
-  const N=hi?32:16,K=hi?14:8;
+  const N=hi?42:16,K=hi?18:8;
   for(let i=0;i<=N;i++){
     const x=i/N- .5;
     for(let j=0;j<K;j++){
@@ -90,8 +91,8 @@ function makeFishBody(b,name,hi){
     const n=hi?13:7;
     b.grid(n,2,(u,v,j)=>{
       const x=-.405+u*(long?.26:.6),y=section(x,dir*PI/2)[1];
-      const frill=dir*(ridge*H*Math.pow(1-u,.7)+.029*(j%2)+.035);
-      b.v([x*L-(1-u)*v*.067,y+v*frill,-.023*sin(PI*u)*v],v===1&&name==='clown'?dark:dir>0?F:shade(F,.87),.12);
+      const frill=dir*(ridge*H*Math.pow(1-u,.7)+.025*(j%2)+.029)*(.21+.79*sin(u*PI)**.49);
+      b.v([x*L-(1-u)*v*.067,y+v*frill-dir*.012*(1-v),-.023*sin(PI*u)*v],v===1&&name==='clown'?dark:dir>0?F:shade(F,.87),.12);
     });
     fan([.143*L,-.03,W*dir*.94],[-.129*L,-.16,0],[-.17*L,.008,0],F,-.06,dir);
     const x=short?.256:long?.29:.311,ep=section(x,.41);
@@ -99,7 +100,11 @@ function makeFishBody(b,name,hi){
     if(hi){
       const gill=keys(7,j=>{const p=section(.173-.04*sin(j*PI/6),.59-j*.218);return [p[0],p[1],dir*p[2]*1.03];});
       b.tube(gill,.007,shade(C,.52),4);
-      b.rod([L*.455,-.002,W*.27*dir],[L*.502,-.018,.005*dir],.009,0x402040,.005,4);
+      const mouth=keys(8,i=>{
+        const a=i/7,x=.388+.112*a;
+        return [x*L,.007*(1-a)-.023*sin(a*1.89),dir*section(x,.15)[2]*1.05];
+      });
+      if(!short)b.tube(mouth,mouth.map((_,i)=>.003+.005*sin((i+1)*PI/9)),0x40152a,5,.11);
       if(name==='parrot')b.ball([.483*L,-.009,0],[.074,.064,.08],0xffd690,.2);
       if(name==='butterfly')b.ball([.53*L,0,0],[.067,.04,.037],0xffb234,.23);
     }
@@ -292,10 +297,10 @@ function build(name,hi){
 // Banks and their inhabitants share the same anchors. A perched animal
 // is never recycled into mid-water when a reef scrolls out of view.
 export const banks=[
-  [[5.3,'hermit',-4.2,-4.1,1.25],[8.7,'hermit',3.4,-4.03,.84],[12.3,'clown',-6.55,-1.77,1],[15.5,'clown',7,-1.44,.79],[20,'ray',-3.51,-4.15,1.43]],
+  [[11.1,'parrot',-5.87,-1.46,1.08],[5.3,'hermit',-4.2,-4.1,1.25],[8.7,'hermit',3.4,-4.03,.84],[12.3,'clown',-6.55,-1.77,1],[15.5,'clown',7,-1.44,.79],[20,'ray',-3.51,-4.15,1.43]],
   [[4.8,'seahorse',6.7,-1,1.33],[10,'slug',-6.8,-2.6,1.5],[13.5,'dragon',-7.12,.69,1.64],[18.4,'seahorse',7.3,.59,1.22],[24.9,'seahorse',-6.95,-.24,1.61],[28.2,'dragon',6.83,-.3,1.66],[33,'slug',-6.9,-2,1.6],[41,'clown',7.12,-.88,1.11]],
-  [[4.7,'clown',7.2,.07,.9],[8,'slug',-6.89,-1.31,1.32],[10.6,'octopus',6.98,-1.3,1.7],[15,'eel',-7.5,.21,1.25],[19.9,'slug',-7.12,-1.25,1.8],[25.5,'clown',7.22,.75,1.03],[32,'octopus',-7.22,-.9,1.58],[37.3,'eel',7.19,-1.1,1.26],[42,'clown',-6.88,-1.02,1]],
-  [[5.2,'clown',-7.3,-1.35,.87],[11.1,'slug',-6.81,-1.11,1.36],[26.7,'eel',-7.16,-1.23,1.22]],
+  [[12.9,'parrot',-5.94,-1.03,1.19],[33.8,'parrot',6.04,-.77,1.1],[4.7,'clown',7.2,.07,.9],[8,'slug',-6.89,-1.31,1.32],[10.6,'octopus',6.98,-1.3,1.7],[15,'eel',-7.5,.21,1.25],[19.9,'slug',-7.12,-1.25,1.8],[25.5,'clown',7.22,.75,1.03],[32,'octopus',-7.22,-.9,1.58],[37.3,'eel',7.19,-1.1,1.26],[42,'clown',-6.88,-1.02,1]],
+  [[17.32,'parrot',-6.19,-1.27,1.12],[5.2,'clown',-7.3,-1.35,.87],[11.1,'slug',-6.81,-1.11,1.36],[26.7,'eel',-7.16,-1.23,1.22]],
   [[4.3,'lobster',-6.85,-2.5,1.65],[11.8,'eel',7.5,-.86,1.47],[16.7,'octopus',-6.98,-1.54,1.93],[21.8,'eel',7.21,.21,1.65],[26.1,'lobster',-7.12,-1.4,1.78],[30.2,'octopus',7.52,-2.1,1.44],[35.6,'lobster',-7.17,-2.79,1.18]],
   [],
   [[6.6,'crab',-6.12,-2.63,1.65],[10.5,'crab',6.11,-3.25,1.51],[17.41,'crab',-6.54,-2.6,1.75],[25.2,'crab',6.63,-1.69,1.7],[32.5,'crab',-6.63,-1.85,1.29]],
@@ -326,9 +331,9 @@ export const schools=[
    [23.8,'comb',7,7.49,.16,1.64],[27.1,'lantern',42,-7.16,-.21,.69,'spiral'],[30.6,'comb',14,7.88,2,1.28],[33.2,'lantern',38,-7.28,.12,.71,'flee']],
   [[5.27,'angler',1,-6.36,-.36,1.54,'sweep'],[14.43,'lantern',13,6.18,.51,.89,'sweep'],[26.85,'hagfish',3,6.4,-.63,1.16,'sweep'],[34.67,'lantern',17,-6.98,1.34,.82,'sweep'],[3.5,'lantern',18,-7.47,1.28,.68],[8,'angler',1,8.01,.13,1.28],[12.5,'lantern',8,-7.51,.16,1.08],[16.5,'hagfish',2,7.59,-1.61,1.02],
    [20.9,'angler',1,-7.63,1.54,1.44],[25.6,'lantern',18,-7.36,-.12,.77],[31.6,'angler',1,7.27,-1.18,1.36],[35.4,'lantern',19,-7,.23,.68,'flee']],
-  [[5.21,'hagfish',3,-6.3,-1.47,1.07,'sweep'],[11.1,'lantern',12,6.32,.25,.88,'sweep'],[3.1,'hagfish',5,-7.15,-1.17,1.21],[6.1,'lantern',15,7.49,.43,.79],[10.5,'vampire',1,-7.14,1.85,1.66],[14.9,'lantern',37,-6.64,.38,.8,'flee'],
+  [[33.9,'lantern',7,-8.41,-2.77,.46,'wake'],[5.21,'hagfish',3,-6.3,-1.47,1.07,'sweep'],[11.1,'lantern',12,6.32,.25,.88,'sweep'],[3.1,'hagfish',5,-7.15,-1.17,1.21],[6.1,'lantern',15,7.49,.43,.79],[10.5,'vampire',1,-7.14,1.85,1.66],[14.9,'lantern',37,-6.64,.38,.8,'flee'],
    [15.9,'lantern',44,6.38,.74,.74,'flee'],[24.8,'hagfish',4,7.39,-1.28,1.23],[27.3,'vampire',2,-7.39,.7,1.29],[34.7,'hagfish',3,7.24,-1.3,1.2],[25.3,'lantern',26,-6.83,1.07,.67,'startle'],[25.6,'lantern',31,6.6,-.67,.56,'startle'],[39.5,'hagfish',3,-6.83,-2.31,1.35],[44.2,'isopod',1,7.78,-3.09,1.08]],
-  [[7.86,'angler',1,-6.51,.04,1.33,'sweep'],[23.74,'lantern',9,7.44,.87,.96,'sweep'],[3.58,'angler',1,-8.14,.29,1.67],[8.4,'lantern',27,7.54,.53,.78,'flee'],[13.5,'vampire',2,-8.64,-1.31,1.54],
+  [[40.46,'lantern',9,7.93,-2.45,.46,'wake'],[7.86,'angler',1,-6.51,.04,1.33,'sweep'],[23.74,'lantern',9,7.44,.87,.96,'sweep'],[3.58,'angler',1,-8.14,.29,1.67],[8.4,'lantern',27,7.54,.53,.78,'flee'],[13.5,'vampire',2,-8.64,-1.31,1.54],
    [18.4,'lantern',28,-7.33,1.13,.76,'flee'],[23.6,'angler',1,7.89,-1,1.85],[30.3,'lantern',34,6.43,.55,.76,'flee'],[34.5,'angler',1,-7.44,.27,1.44],[42.2,'lantern',29,6.1,.2,.71,'escape'],[44.1,'lantern',42,-6.18,1.11,.65,'escape'],[45.33,'lantern',34,6.33,-1.1,.88,'escape'],[48.93,'lantern',27,-6.8,.7,.62,'escape'],[50.1,'vampire',2,7.31,.24,1.36,'jet']],
   [[6.5,'comb',4,8,.47,.76],[13.4,'lantern',24,-7.8,-1.1,.59,'flee'],[18.8,'lantern',23,7.6,-1.56,.58,'escape'],
    [21.82,'lantern',42,-6.66,.47,.72,'escape'],[22.31,'lantern',24,6.38,1.7,.64,'escape'],
@@ -336,8 +341,41 @@ export const schools=[
    [47.9,'lantern',18,-7.26,-1.2,.66],[52.3,'comb',3,6.8,.7,.93],[59.17,'lantern',8,7.53,.4,.73]]
 ];
 export const FAUNA_TYPES=Object.freeze([...new Set([...banks.flat(),...schools.flat()].map(e=>e[1]))]);
-import {ROUTE_SPEED,anchor} from './course.js?v=4.0.0';
+import {ROUTE_SPEED,anchor} from './course.js?v=4.0.0-release';
 export {ROUTE_SPEED};
+
+// Each school samples the same neighbours at three instants. Derivatives
+// therefore include the actual turn, even after pausing, seeking or an FPS drop.
+// The large spiral has a bounded cyclic neighbourhood, never an N² all-pairs pass.
+export function steerShoal(samples,n,player,scale,out){
+  for(let j=0;j<n;j++){
+    const p=samples[j],q=out[j].copy(p);
+    const side=p.x<player.x?-1:1;
+    const a=p.x-player.x,h=p.y-player.y,d=p.z-2.9;
+    const alert=1-smoothstep(Math.sqrt(a*a+h*h+d*d),1.6,6.8);
+    const range=Math.min(n-1,14);
+    let dx=0,dy=0,sum=0;
+    for(let l=1;l<=range;l++){
+      const k=n>15?(j+(l%2?1:-1)*Math.ceil(l*.5)+n)%n:(j+l)%n;
+      const other=samples[k],x=other.x-p.x,y=other.y-p.y,z=other.z-p.z;
+      const r2=x*x+y*y+.7*z*z;
+      if(r2>18)continue;
+      const pull=1-smoothstep(r2,6,18);
+      const push=1-smoothstep(r2,.06,Math.max(.24,scale*scale*.94));
+      const f=pull*.105*(1-alert)-push*.53/Math.sqrt(.044+r2);
+      dx+=x*f;dy+=y*f;sum+=.23*pull;
+    }
+    const norm=1/(1+sum);
+    q.x+=dx*norm+alert*side*(.57+.27*sin(5.7*j));
+    q.y+=dy*norm+alert*(h<0?-1:1)*(.42+.19*cos(4.41*j));
+  }
+}
+export function peck(t){
+  // Two bites on the same coral tip followed by a short retreat.
+  const bite=x=>Math.exp(-x*x*21);
+  return bite(t+2.24)+bite(t+1.57);
+}
+
 export function animalPoint(e,time,index,player,out){
   const [at,name,count,x,y,size,action]=e;
   const t=time-at,j=index,k=sin(j*37.13+at),m=cos(j*2.49+at),sign=x<0?-1:1;
@@ -347,21 +385,29 @@ export function animalPoint(e,time,index,player,out){
       const orbit=1.91*time+j*PI;
       px+=.64*cos(orbit);py+=.44+.21*sin(time*2.7+j)-.32*smoothstep(t,-1.8,-.6);pz+=.43*sin(orbit);
     }else if(name==='seahorse'||name==='dragon'){
-      px+=.09*sin(2*time);py+=size*.61;pz+=.06*cos(1.5*time);
+      // Pivot at the loop, which is attached to the horizontal strand on the bank.
+      py+=size*.61;
+    }else if(name==='parrot'){
+      const bite=peck(t),lift=smoothstep(t,-1.12,-.16);
+      px+=sign*size*(.23*bite-.48*lift);py+=size*(.89-.22*bite+.42*lift);pz+=.14*sin(t*2.1)*(1-bite);
     }else if(name==='ray'){
       const up=smoothstep(t,-2.94,-.45);px+=8.5*up;py+=.22+3.98*up;pz-=6.4*up;
     }else if(name==='eel'||name==='octopus'){
-      const hide=smoothstep(t,-1.54,-.53);
-      px+=sign*(name==='eel'?-.49+hide*1.73:.11+.55*hide);py+=name==='octopus'?-.22*hide:0;
+      const near=1-smoothstep(Math.abs(x-player.x),2.3,10);
+      const hide=smoothstep(t,-1.64-near*.68,-.53-near*.43);
+      px+=sign*(name==='eel'?-.49+hide*1.73:-.25+.94*hide);
+      py+=name==='octopus'?-.09*hide:.081*sin(time*1.61)*(1-hide);
     }else{
-      px-=sign*.47*sin(t*.93);pz+=.35*cos(t*1.37);
+      const emerge=smoothstep(t,-3.96,-.43),pace=name==='slug'?.36:name==='isopod'?1.08:.72;
+      px+=sign*(.58-emerge)*pace;pz+=.078*cos(t*1.37);
+      if(name==='crab')pz+=.45*sin(1.9*t)*emerge;
     }
   }else{
     const swarm=count>8,spread=swarm?1:count===1?0:.54;
     const flick=sin(time*.83+at*.61+.18*k),wheel=sin(time*.64+at*.35);
     let scatter=smoothstep(t,-2.1,-.16);
     if(action==='flee')scatter=9*smoothstep(t,-3.12,-1.06);
-    const avoid=1-smoothstep(Math.hypot(x-player.x,pz-2.9),1,8);
+    const avoid=1-smoothstep(Math.hypot(x-player.x,y-player.y,pz-2.9),1,8);
     px+=sign*(1.27*flick+scatter*(.81+.41*m)+avoid*1.33)+k*spread*.91;
     py+=spread*(1.24*m+k*.38)+.42*wheel+.19*cos(time*1.46+j)+avoid*.57+scatter*.34;
     px+=1.54*sin(1.13*t+.63*at+.24*k)*smoothstep(-t,-.48,.98);
@@ -373,6 +419,10 @@ export function animalPoint(e,time,index,player,out){
       pz=3+11.9*t+4.39*m+1.54*k;
       px=sign*(2.37+1.31*k+3.36*s)+.49*cos(3.11*time+1.4*j);
       py=y+.97*m+.66*k+.21*sin(time*3.+j)+.67*s;
+    }
+    if(action==='wake'){
+      // Keep the fleeing silhouettes below the distant visitor.
+      px=x+1.28*k;py=y+.66*m-.35*sin(2*time+.7*j);pz=3+t*ROUTE_SPEED+2.67*m;
     }
     if(action==='startle'){
       const alarm=smoothstep(time,21.28+.1*k,23.02+.17*m);
@@ -393,7 +443,8 @@ export function animalPoint(e,time,index,player,out){
       if(count>5){py+=.44*cos(j*7.26);px+=.69*sin(j*3.71);}
     }
     if(action==='merge'){px-=sign*(5.62+2.93*m)*sin(PI*smoothstep(t,-5.6,-1.14));py+=.83;}
-    if(action==='jet'){pz+=.24*sin(time*2.34+.33*m);px+=sign*1.12*sin(time*2.34+.33*m);}
+    if(action==='jet'){const a=time*2.34+.33*m;pz+=.23*sin(a);px+=sign*(.92*sin(a)+.25*sin(2*a));}
+    if(name==='butterfly'&&count===2){const pair=Math.sin(time*1.44+at);py=y+.23*wheel+.34*pair+(j?1:-1)*.34;px+=.36*pair;}
     if(action==='rise'){py+=9*smoothstep(t,-3.5,.1);px-=sign*2.56;}
     if(action==='eclipse'){px=3.95*(t+3.45);pz=3+t*5.72;py+=.33*cos(time*1.26);}
     if(action==='spiral'){
@@ -409,8 +460,9 @@ export function animalPoint(e,time,index,player,out){
 const vertex=`
 attribute vec3 pigment;
 attribute vec2 motion;
-uniform float uTime,rate,kind;
-varying vec3 tint,vLocal,vView;
+attribute vec2 response;
+uniform float uTime,rate,kind,habit;
+varying vec3 tint,vLocal,vView,vMap;
 varying float glow;
 void main(){
   vLocal=position;glow=motion.x;tint=pigment;
@@ -418,7 +470,12 @@ void main(){
   float clock=rate*uTime+float(gl_InstanceID)*2.963;
   float tail=1.-smoothstep(-.7,.36,position.x);
   if(kind<.5){
-    p.z+=sin(clock+p.x*5.1)*(.014+.125*tail*tail);
+    float flex=tail*tail;
+    // Bend around the centre of mass. Head and eye sockets keep their shape.
+    p.z+=sin(clock+p.x*5.1)*(.014+(.125+.062*response.y)*flex);
+    p.z+=response.x*flex*(.25+.19*abs(position.x));
+    p.x+=abs(response.x)*flex*.072;
+    if(habit==1.&&p.x>.41)p.y-=response.y*.033*smoothstep(.41,.61,p.x);
     p.x+=.02*sin(clock*2.+p.x*5.)*tail;
     p.y+=.046*motion.y*sin(clock*1.45);
     if(rate<3.0)p.x+=motion.y*sin(clock)*.17;
@@ -431,7 +488,15 @@ void main(){
   }else if(kind<3.5){
     p.x+=motion.y*.24*sin(clock+p.y*3.14);
     p.z+=motion.y*.23*cos(clock-p.y);
-    p.y+=sin(clock)*.02;
+    float lock=1.-smoothstep(-.56,-.43,p.y);
+    if(habit==2.){
+      float tailOpen=.5+.5*cos(clock*1.46);
+      float wrap=clamp(response.y+tailOpen*.18,0.,1.);
+      p.x+=lock*(1.-wrap)*.083;
+      p.y-=lock*(1.-wrap)*.074*(1.-smoothstep(-.06,.099,position.x));
+    }
+    p.x+=sin(clock)*.089*smoothstep(-.52,.48,p.y);
+    p.z+=cos(clock)*.066*smoothstep(-.48,.39,p.y);
   }else if(kind<4.5){
     p.yz*=1.+(.11+.56*motion.y)*sin(clock);
     p.z+=motion.y*.15*sin(clock+p.x*6.5);
@@ -443,16 +508,27 @@ void main(){
     p.y+=.32*sin(3.6*clock-15.*u)*u+.23*sin(clock-6.2*u);
     p.z+=.72*sin(clock-9.2*u)*u+.17*motion.y*cos(2.18*clock-14.*u);
   }else{
+    if(habit==3.){
+      float reach=smoothstep(.087,.72,length(p.xz));
+      p.x+=reach*response.y*(.5+.32*cos(clock+p.z*6.));
+      p.y+=reach*(.13+.13*sin(2.1*clock+7.*p.z))*response.y;
+      p.z*=1.-.27*response.y*reach;
+    }else if(habit==4.){
+      p.y+=.036*sin(2.*clock+p.x*11.)*(1.-smoothstep(.03,.21,p.y));
+    }else{
+      p.x+=sin(clock*3.7+17.*p.x+sign(p.z)*1.57)*smoothstep(.09,.44,abs(p.z))*.064;
+    }
     p.y+=motion.y*.17*sin(3.*clock+p.x*7.);
     p.z+=motion.y*.14*cos(2.*clock+p.x*7.);
   }
   vec4 mv=modelViewMatrix*instanceMatrix*vec4(p,1.);
+  vMap=(modelMatrix*instanceMatrix*vec4(p,1.)).xyz;
   vView=mv.xyz;gl_Position=projectionMatrix*mv;
 }`;
-const fragment=`
+const fragment=localGlow+`
 uniform vec3 water;
 uniform float kind,depth,uTime,dark,soft,clearBody;
-varying vec3 tint,vLocal,vView;
+varying vec3 tint,vLocal,vView,vMap;
 varying float glow;
 void main(){
   float d=length(vView);
@@ -461,9 +537,11 @@ void main(){
   float rim=pow(max(0.,1.-abs(dot(n,normalize(vView)))),2.1);
   vec3 color=tint*(.56+.48*light+.17*rim);
   if(kind<.5){
-    vec2 q=vLocal.xy*vec2(115.,150.);
-    float scale=sin(q.x+1.3*sin(q.y*.76))*sin(q.y);
-    color+=vec3(.64,.94,1.)*(.28*rim+.09*scale)*(1.-smoothstep(4.,16.,d));
+    vec2 q=vLocal.xy*vec2(105.,139.);
+    float line=sin(q.x+1.25*sin(q.y*.76))*sin(q.y);
+    float pearl=(1.-smoothstep(1.,4.,fwidth(q.x)+fwidth(q.y)))*smoothstep(.49,.98,line);
+    float flash=pow(max(0.,dot(n,normalize(vec3(-.33,.57,.76)-normalize(vView)))),19.);
+    color+=vec3(.64,.94,1.)*(.26*rim+.16*pearl+.26*flash)*(1.-smoothstep(4.,16.,d));
   }
   color=mix(color,tint,glow);
   float alpha=1.;
@@ -477,6 +555,8 @@ void main(){
   }
   color=mix(color,color*vec3(.46,.63,.85),depth*(1.-glow));
   color+=glow*glow*vec3(.12,.22,.24);
+  color+=seaLight(vMap)*(.38+.34*rim);
+  color*=1.-bodyShade(vMap);
   float fog=1.-exp(-.00091*d*d);
   // Opaque schools use depth writes, so alpha alone cannot dim their lights.
   float fade=(1.-smoothstep(36.,56.,d))*(1.-.88*dark);
@@ -487,17 +567,20 @@ export function makeSchool(name,high,common,capacity=128){
     const k=fishes[name]?0:name==='ray'||name==='manta'?1:name==='eel'||name==='hagfish'?2:
       name==='dragon'||name==='seahorse'?3:name==='squid'||name==='vampire'?4:name==='comb'?5:name==='ribbon'?7:6;
     const translucent=k===5||name==='squid';
-    const m=new T.ShaderMaterial({uniforms:{...common,kind:{value:k},rate:{value:fishes[name]?.[6]??[6,name==='manta'?1.86:3.13,4.74,2.1,2.34,2.47,1.9,3.25][k]},
+    const habit=({parrot:1,seahorse:2,octopus:3,slug:4})[name]??0;
+    const m=new T.ShaderMaterial({uniforms:{...makeRadiance(),...common,habit:{value:habit},kind:{value:k},rate:{value:fishes[name]?.[6]??[6,name==='manta'?1.86:3.13,4.74,2.1,2.34,2.47,1.9,3.25][k]},
       clearBody:{value:name==='squid'?1:0}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,
       transparent:translucent,depthWrite:!translucent,forceSinglePass:true});
     const mesh=new T.InstancedMesh(build(name,high),m,capacity);mesh.name='fauna-'+name+Number(high);mesh.frustumCulled=false;
+    mesh.geometry.setAttribute('response',new T.InstancedBufferAttribute(new Float32Array(capacity*2),2).setUsage(T.DynamicDrawUsage));
     mesh.count=0;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     return mesh;
 }
-export function createFauna(scene){
+export function createFauna(scene,radiance=makeRadiance()){
+  const luminous={center:new T.Vector3(),strength:0};
   const root=new T.Group(),cache=new Map(),o=new T.Object3D(),p0=new T.Vector3(),p1=new T.Vector3(),p2=new T.Vector3();
   root.name='wildlife';scene.add(root);
-  const common={uTime:{value:0},water:{value:new T.Color()},depth:{value:0},dark:{value:0},soft:{value:0}};
+  const common={...radiance,uTime:{value:0},water:{value:new T.Color()},depth:{value:0},dark:{value:0},soft:{value:0}};
   const groups=schools.map((list,i)=>[...list,...banks[i].map(([t,n,x,y,s])=>[t,n,n==='clown'?2:1,x,y,s,'perch'])]);
   function prepare(name,high){
     const id=name+Number(high);
@@ -506,9 +589,19 @@ export function createFauna(scene){
     root.add(mesh);cache.set(id,mesh);
     return mesh;
   }
+  const samples=keys(128,()=>new T.Vector3()),poses=keys(3,()=>keys(128,()=>new T.Vector3()));
+  function sample(e,t,player,n,out){
+    for(let j=0;j<n;j++)animalPoint(e,t,j,player,samples[j]);
+    if(n>1&&e[6]!=='perch')steerShoal(samples,n,player,e[5],out);
+    else for(let j=0;j<n;j++)out[j].copy(samples[j]);
+  }
+  const lightPoint=new T.Vector3();
   let lastStage=-1;
-  function update(stage,time,player,high,soft){
+  const away=new T.Vector3(),alarm=new T.Vector3(),push=new T.Vector3();
+  function update(stage,time,player,high,soft,pass){
     root.visible=true;
+    luminous.strength=0;luminous.center.set(0,0,0);
+    let sumLight=0;lightPoint.set(player.x,player.y,1);
     common.uTime.value=time;
     common.water.value.copy(scene.fog.color).convertLinearToSRGB();
     common.soft.value=+!!soft;common.depth.value=Math.min(1,Math.max(0,(stage-2)/4));
@@ -521,13 +614,39 @@ export function createFauna(scene){
       const detail=(high||N<=2)&&dz> -24&&N<=24||name==='manta';
       const mesh=prepare(name,detail);
       const total=high?N:Math.ceil(N*.57);
+      const step=.052;
+      sample(e,time,player,total,poses[0]);sample(e,time+step,player,total,poses[1]);sample(e,time-step,player,total,poses[2]);
       for(let j=0;j<total;j++){
         if(mesh.count>=mesh.instanceMatrix.count)break;
-        animalPoint(e,time,j,player,p0);
+        p0.copy(poses[0][j]);
         if(p0.z>17||p0.z< -54)continue;
-        animalPoint(e,time+.025,j,player,p1);animalPoint(e,time-.025,j,player,p2);
+        p1.copy(poses[1][j]);p2.copy(poses[2][j]);
+        const alert=1-smoothstep(Math.hypot(p0.x-player.x,p0.y-player.y,p0.z-2.9),2,8);
         // A fish faces its velocity in water, never the camera's velocity.
-        anchor(stage,time,p0);anchor(stage,time+.025,p1);anchor(stage,time-.025,p2);
+        anchor(stage,time,p0);anchor(stage,time+step,p1);anchor(stage,time-step,p2);
+        if(stage>=4&&['lantern','comb','squid','angler','vampire'].includes(name)){
+          const falloff=1-smoothstep(poses[0][j].distanceToSquared(lightPoint),16,372);
+          const strength=(name==='lantern'?.117:name==='angler'?1.16:.53)*falloff*falloff*(.72+.27*sin(2.4*time+at+j*.24));
+          luminous.center.addScaledVector(p0,strength);sumLight+=strength;
+        }
+        let threat=0;
+        if(pass&&action!=='perch'){
+          // Motion is evaluated in the same chart as the animal. Distance
+          // to the nearest point on its body drives each fish individually.
+          pass.away(p0,away);
+          const d=away.length();
+          threat=pass.intensity*(1-smoothstep(d,pass.reach?13:4,pass.reach?56:27));
+          if(threat>0){
+            alarm.copy(away).multiplyScalar(1/Math.max(.4,d));
+            alarm.x+=.45*sin(at+j*3.17);alarm.y+=.42*cos(j+at*5.5);
+            const urge=threat*(pass.reach?3.44:2.58)*(.85+.15*sin(j*5.4));
+            push.copy(alarm).multiplyScalar(urge);
+            p0.add(push);p1.addScaledVector(push,1+step*1.73);p2.addScaledVector(push,1-step*1.73);
+          }
+        }
+        const ax=p0.x-p2.x,az=p0.z-p2.z,bx=p1.x-p0.x,bz=p1.z-p0.z;
+        const bend=clamp((ax*bz-az*bx)*2.35/(.00089+Math.hypot(ax,az)*Math.hypot(bx,bz)),-1,1);
+        let reaction=Math.min(1,alert+threat*1.76);
         o.position.copy(p0);p1.sub(p2);
         if(action==='perch'&&name==='ray'){
           // Maintain the takeoff bearing when resting. atan2 of two almost
@@ -536,19 +655,33 @@ export function createFauna(scene){
           o.rotation.set(0,Math.atan2(6.4,8.5),.37*sin(PI*lift),'YZX');
         }else if(action==='perch'&&name!=='clown'){
           const yaw=x>0?PI:0;
-          o.rotation.set(0,yaw+.36*sin(at+j)+.13*sin(time*1.7),name==='seahorse'?.12*sin(time*1.57):0,'YZX');
+          const t=time-at;
+          if(name==='seahorse'||name==='dragon'){
+            o.rotation.set(0,yaw+.11*sin(time*1.79),0,'YZX');
+            reaction=.42+.57*smoothstep(t,-3.12,-1.78);
+          }else if(name==='parrot'){
+            reaction=peck(t);o.rotation.set(0,PI-yaw,-.14-reaction*.46+.38*smoothstep(t,-1.2,-.4),'YZX');
+          }else{
+            if(name==='octopus')reaction=(.6+.4*sin(t*3.8))*(1-smoothstep(t,-2.1,-.8));
+            o.rotation.set(0,yaw+.26*sin(at+j)+.12*sin(time*1.7),0,'YZX');
+          }
         }else{
           // Use the derivative of the rendered path (including forward
           // travel), rather than assigning a fixed left/right rotation.
           const horizontal=Math.hypot(p1.x,p1.z);
           const yaw=Math.atan2(-p1.z,p1.x),pitch=clamp(Math.atan2(p1.y,horizontal),-.81,.81);
-          const bank=.11*sin(j*2.47+time*1.4)+.29*pitch;
+          const bank=.11*sin(j*2.47+time*1.4)+.29*pitch-.39*bend;
           o.rotation.set(bank,yaw,pitch,'YZX');
         }
         o.scale.setScalar(S*(N===1?1:.9+.18*sin(j*7.6+at)));
+        mesh.geometry.attributes.response.setXY(mesh.count,bend,reaction);
         o.updateMatrix();mesh.setMatrixAt(mesh.count++,o.matrix);
       }
-      if(mesh.count){mesh.visible=true;mesh.instanceMatrix.needsUpdate=true;}
+      if(mesh.count){mesh.visible=true;mesh.instanceMatrix.needsUpdate=true;mesh.geometry.attributes.response.needsUpdate=true;}
+    }
+    if(sumLight>0){
+      luminous.center.divideScalar(sumLight);
+      luminous.strength=(1-Math.exp(-1.65*sumLight))*(1-common.dark.value);
     }
     if(lastStage!==stage){
       const valid=new Set(groups[stage].map(e=>e[1]));
@@ -566,5 +699,5 @@ export function createFauna(scene){
     }
     return false;
   }
-  return {root,update,warm,hide:()=>{root.visible=false;}};
+  return {root,luminous,update,warm,hide:()=>{root.visible=false;}};
 }

@@ -1,7 +1,9 @@
 // Original scores and animal voices for the last waters. All sources are
 // generated locally. Event times are measured on the same clock as the dive.
-import {scenicEruptions} from './thermal.js?v=4.0.0';
-import {ROUTE_VENTS,VENT_ONSET} from './endless.js?v=4.0.0';
+import {listener,reflections} from './acoustics.js?v=4.0.0-release';
+import {ROUTE_SPEED} from './course.js?v=4.0.0-release';
+import {CALDERAS,scenicEruptions} from './thermal.js?v=4.0.0-release';
+import {ROUTE_VENTS,VENT_ONSET} from './endless.js?v=4.0.0-release';
 
 const {sin,cos,PI,pow,exp,tanh,max,min}=Math,tau=PI*2;
 const clamp=x=>min(1,max(0,x));
@@ -164,10 +166,19 @@ export function voice(ctx,name){
 export function sectionScore(stage,soft=false,side=0,seed=0){
   const events=[];
   const fx=(at,name,gain,x=0,to=x,distance=0,rate=1,clear=false)=>{
-    events.push({at,name,gain,x,to,distance,rate,music:false,clear});
+    const event={at,name,gain,x,to,distance,rate,music:false,clear};
+    // The probe and the erupting chimneys are fixed to their map station.
+    // Route warnings, heartbeat and the final dry clicks bypass occlusion.
+    if(stage===8&&name==='ping')event.point=[27.61*ROUTE_SPEED-1.58,-6.07,-.74];
+    else if(stage<10&&!clear&&['ice','chain','hull','pearl'].includes(name)){
+      const metal=stage===4&&at>13&&at<32;
+      const radius=metal?(name==='chain'?7.95:12.4):name==='pearl'?7.1:13.7;
+      event.point=[at*ROUTE_SPEED+4.7,Math.sign(x)*radius,name==='chain'?-.82:1.09];
+    }
+    events.push(event);return event;
   };
   const note=(at,name,pitch,level,x=0,to=x)=>events.push({at,name,gain:level,rate:2**(pitch/12),x,to,distance:.24,music:true,clear:false});
-  const beast=(...args)=>{if(soft){args[2]*=.31;args[5]=.73;}fx(...args)};
+  const beast=(...args)=>{if(soft){args[2]*=.31;args[5]=.73;}fx(...args).creature=stage<10;};
   if(stage===4){
     fx(3.15,'chain',.077,-.83,-.32,.4,.8);
     fx(11.34,'ice',.129,.8,-.54,.45,.86);
@@ -202,7 +213,10 @@ export function sectionScore(stage,soft=false,side=0,seed=0){
     note(36.7,'string',-2,.091,.28);
   }
   if(stage===6){
-    for(const [time,x] of scenicEruptions(seed))fx(time-.21,'boom',soft?.086:.23,Math.sign(x)*.83,Math.sign(x)*.55,.49,.84+.17*cos(time));
+    for(const [i,[time,x,y,lead]] of scenicEruptions(seed).entries()){
+      fx(time-.21,'boom',soft?.086:.23,Math.sign(x)*.83,Math.sign(x)*.55,.49,.84+.17*cos(time)).point=
+        [CALDERAS[i][0]*ROUTE_SPEED+lead*3.15,x,y];
+    }
     for(let i=0;i<13;i++){
       const at=i*3.11;
       note(at,'string',[-3,-3,-5,-2,-4,-7,-6,-3][i%8],.148,i%2?.29:-.29);
@@ -391,23 +405,34 @@ export function sectionScore(stage,soft=false,side=0,seed=0){
 
 // One stereo bus for the score, another for cues. Short, dark echoes feed
 // back through a low-pass filter. Gating is downstream of *both* returns.
-function space(ctx,mix){
+function space(ctx,mix,stage){
   const input=ctx.createGain(),master=ctx.createGain();
   input.connect(master);master.connect(mix);
-  const pipes=[];
-  for(const [seconds,pan,g] of [[.174,-.75,.21],[.389,.61,.156]]){
+  const pipes=[],returns=[];
+  for(const [seconds,pan,g,cutoff,metal] of reflections(stage)){
     const delay=ctx.createDelay(.5),pass=ctx.createBiquadFilter(),echo=ctx.createGain();
     const wet=ctx.createGain(),side=ctx.createStereoPanner();
     side.pan.value=pan;delay.delayTime.value=seconds;
-    pass.type='lowpass';pass.frequency.value=844;pass.Q.value=-3;
-    echo.gain.value=.24;wet.gain.value=g;
+    pass.type='lowpass';pass.frequency.value=cutoff;pass.Q.value=-3;
+    echo.gain.value=metal?.33:.24;wet.gain.value=metal?0:g;
+    returns.push({param:wet.gain,g,metal});
     input.connect(delay);delay.connect(pass);pass.connect(echo);echo.connect(delay);
     pass.connect(wet);wet.connect(side);side.connect(master);
     pipes.push(delay,pass,echo,wet,side);
   }
-  return {input,master,dispose(){for(const node of [input,master,...pipes])node.disconnect()}};
+  let last=-1;
+  function place(room){
+    if(stage!==4||room===last)return;
+    for(const {param,g,metal} of returns){
+      const amount=g*(metal?room:1-.81*room);
+      if(last<0)param.setValueAtTime(amount,ctx.currentTime);
+      else param.setTargetAtTime(amount,ctx.currentTime,.083);
+    }
+    last=room;
+  }
+  return {input,master,place,dispose(){for(const node of [input,master,...pipes])node.disconnect()}};
 }
-function play(ctx,bus,event,start,offset=0,limit=Infinity){
+function play(ctx,bus,event,start,offset=0,limit=Infinity,place){
   const {name,x,to,gain,distance:r,rate}=event;
   const buffer=voice(ctx,name),d=buffer.duration/rate;
   if(offset>=d-.003||limit<=.001)return null;
@@ -415,11 +440,31 @@ function play(ctx,bus,event,start,offset=0,limit=Infinity){
   src.buffer=buffer;src.playbackRate.value=rate;
   air.type='lowpass';air.frequency.value=5800/(1+5.7*r);air.Q.value=-2.6;
   const when=Math.max(ctx.currentTime,start);
-  pos.pan.setValueAtTime(x+(to-x)*offset/d,when);
-  pos.pan.linearRampToValueAtTime(to,when+d-offset);
-  const loud=gain/(1+.78*r);
-  vol.gain.setValueAtTime(offset>.03?0:loud,when);
-  if(offset>.03)vol.gain.linearRampToValueAtTime(loud,when+min(.031,(d-offset)*.25));
+  const tracked=event.creature||event.point;
+  const path=sec=>x+(to-x)*clamp(sec/d);
+  const loud=gain/(1+.78*r),hz=5800/(1+5.7*r);
+  const time=when-offset,end=time+d;
+  function locate(ears,first=false){
+    const now=max(ctx.currentTime,when);
+    if(now>=end)return;
+    const pan=path(now-time);
+    const s=ears?.trace(event,pan);
+    const level=loud*(s?.power??1)*(s?.blocked?.68:1);
+    const cutoff=hz*(s?.colour??1)*(s?.blocked?.34:1);
+    if(first){
+      pos.pan.setValueAtTime(s?.pan??pan,now);
+      if(!tracked)pos.pan.linearRampToValueAtTime(to,end);
+      air.frequency.setValueAtTime(cutoff,now);
+      vol.gain.setValueAtTime(offset>.03?0:level,now);
+      if(offset>.03)vol.gain.linearRampToValueAtTime(level,now+min(.031,(end-now)*.25));
+    }else{
+      pos.pan.setTargetAtTime(s?.pan??pan,now,.074);
+      air.frequency.setTargetAtTime(cutoff,now,.095);
+      vol.gain.setTargetAtTime(level,now,.089);
+    }
+  }
+  locate(tracked?place:null,true);
+  if(tracked)src.follow=locate;
   src.connect(air);air.connect(pos);pos.connect(vol);vol.connect(bus);
   src.start(when,offset*rate);src.stop(when+min(d-offset,limit));
   src.onended=()=>{src.disconnect();air.disconnect();pos.disconnect();vol.disconnect();};
@@ -427,6 +472,7 @@ function play(ctx,bus,event,start,offset=0,limit=Infinity){
 }
 export function createSoundscape(ctx,destination){
   let fragment='',last=-1,events=[],cursor=0,pantry,band,sourceSet=new Set();
+  let place=null,lastSample=-1;
   let lastMusic=-1,lastCue=-1,lastBand=-1,lastClear=-1;
   const mix=ctx.createGain(),direct=ctx.createGain();
   mix.connect(destination);direct.connect(destination);
@@ -434,13 +480,13 @@ export function createSoundscape(ctx,destination){
     if(!fragment)return;
     for(const src of sourceSet){try{src.stop()}catch{}}
     sourceSet.clear();pantry.dispose();band.dispose();
-    fragment='';last=-1;cursor=0;
+    fragment='';last=-1;cursor=0;place=null;lastSample=-1;
     lastMusic=lastCue=lastBand=lastClear=-1;
   };
   function start(stage,soft,side,key,seed){
     close();fragment=key;
     events=sectionScore(stage,soft,side,seed);
-    pantry=space(ctx,mix);band=space(ctx,mix);
+    pantry=space(ctx,mix,stage);band=space(ctx,mix,stage);
   }
   function gains(stage,t,soft,volume){
     const hard=stage===10&&!soft;
@@ -449,7 +495,8 @@ export function createSoundscape(ctx,destination){
       stage===9?fade(68.66,69.84):stage===10&&soft?fade(3.65,4.71):
       stage>=12?stage===15?fade(3.15,5.17):fade(2.79,3.54):1;
     const rest=hard&&(t>=1.926&&t<2.15||t>=2.75);
-    const music=volume*(soft?.86:1)*([1,1,1,1,1,1,.89,1.27,1.275,1.32,soft?1.16:.92,0,1.23,1.21,1.29,1.24][stage]||1);
+    const pressure=place?.fin?.strength??0;
+    const music=volume*(soft?.86:1)*(1-pressure*(soft?.06:stage===9?.21:.16))*([1,1,1,1,1,1,.89,1.27,1.275,1.32,soft?1.16:.92,0,1.23,1.21,1.29,1.24][stage]||1);
     const level=rest?0:hush;
     const now=ctx.currentTime;
     if(lastBand!==level){
@@ -474,17 +521,24 @@ export function createSoundscape(ctx,destination){
       }
     }
     if(lastMusic!==music){
-      band.master.gain.setTargetAtTime(music,ctx.currentTime,.02);lastMusic=music;
+      if(lastMusic===-1||music===0)band.master.gain.setValueAtTime(music,ctx.currentTime);
+      else band.master.gain.setTargetAtTime(music,ctx.currentTime,.072);
+      lastMusic=music;
     }
     const cue=(soft?.87:1)*(stage===6?.67:stage===8?.865:stage===9?.82:stage===10&&!soft?.84:1);
     if(lastCue!==cue){pantry.master.gain.setTargetAtTime(cue,ctx.currentTime,.02);lastCue=cue;}
     const on=soft?.76:1;
     if(lastClear!==on){direct.gain.value=on;lastClear=on;}
   }
-  function update({stage,time:t,soft=false,volume=.65,side=0,seed=0,musicOnly=false}){
+  function update({stage,time:t,soft=false,volume=.65,side=0,seed=0,musicOnly=false,world=null,player=null}){
     if(stage<4||stage===11||stage>15){close();return;}
     const key=stage+'/'+soft+'/'+side+'/'+(stage===6?seed:0);
     if(key!==fragment||t<last-.01||t-last>.4)start(stage,soft,side,key,seed);
+    if(stage<10&&(lastSample<0||t-lastSample>=.074)){
+      place=listener(stage,t,world,player);lastSample=t;
+      pantry.place(place.room);band.place(place.room);
+      for(const source of sourceSet)source.follow?.(place);
+    }
     gains(stage,t,soft,volume);
     // No wall-clock timeouts. A seek/visibility change restores each current
     // voice at its sample offset. Look ahead by only three video frames.
@@ -496,7 +550,7 @@ export function createSoundscape(ctx,destination){
       if(offset>(lengths[event.name]/event.rate))continue;
       const output=event.clear?direct:event.music?band.input:pantry.input;
       const stop=stage===10&&!soft&&!event.clear?(event.at<2?1.926:2.75):stage===9&&!event.clear?69.84:Infinity;
-      const source=play(ctx,output,event,when,offset,stop-event.at-offset);
+      const source=play(ctx,output,event,when,offset,stop-event.at-offset,place);
       if(source){
         sourceSet.add(source);
         source.addEventListener('ended',()=>sourceSet.delete(source),{once:true});

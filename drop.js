@@ -1,10 +1,10 @@
 import * as T from './vendor/three.module.js';
-import {randomSource,meshKit,add,shade,TAU} from './marine.js?v=4.0.0';
-import {kelp,plate,fan,stag,sponge,polar,span,strata} from './relief.js?v=4.0.0';
-import {anchor,net,scabs} from './harbour.js?v=4.0.0';
-import {polyps,crystals} from './trench.js?v=4.0.0';
-import {quill,chimney,worms} from './thermal.js?v=4.0.0';
-import {makeSchool} from './fauna.js?v=4.0.0';
+import {randomSource,meshKit,add,shade,TAU} from './marine.js?v=4.0.0-release';
+import {kelp,plate,fan,stag,sponge,polar,span,strata} from './relief.js?v=4.0.0-release';
+import {anchor,net,scabs} from './harbour.js?v=4.0.0-release';
+import {polyps,crystals} from './trench.js?v=4.0.0-release';
+import {quill,chimney,worms} from './thermal.js?v=4.0.0-release';
+import {makeSchool} from './fauna.js?v=4.0.0-release';
 
 const {sin,cos,PI}=Math;
 const colors=[0x10638c,0x086674,0x0b5292,0x0b455c,0x0a2a50,0x174059,0x0c2336,0x061930,0x061127];

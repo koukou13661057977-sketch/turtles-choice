@@ -1,4 +1,5 @@
-import {chartPoint} from './course.js?v=4.0.0';
+import {chartPoint} from './course.js?v=4.0.0-release';
+import {makeCanopy} from './radiance.js?v=4.0.0-release';
 import * as THREE from './vendor/three.module.js';
 
 const TAU=Math.PI*2;
@@ -284,9 +285,10 @@ export function makeSand(timeUniform,scrollUniform){
     const x=p.getX(i),z=p.getZ(i);
     p.setY(i,shoreHeight(x,z-450));
   }geometry.computeVertexNormals();
+  const canopy=makeCanopy(),shade={value:0};
   const material=standard('#d6d4a6',{roughness:1}),brink={value:-1200};
   material.onBeforeCompile=shader=>{
-    shader.uniforms.uTime=timeUniform;shader.uniforms.uScroll=scrollUniform;shader.uniforms.uBrink=brink;
+    shader.uniforms.uTime=timeUniform;shader.uniforms.uScroll=scrollUniform;shader.uniforms.uBrink=brink;shader.uniforms.uFronds={value:canopy.texture};shader.uniforms.uForest=shade;
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vSand; uniform float uScroll,uBrink;').replace('#include <begin_vertex>',`#include <begin_vertex>
       vSand=position;
       float z=vSand.z-450.+uScroll;
@@ -296,7 +298,7 @@ export function makeSand(timeUniform,scrollUniform){
       transformed.y-=62.*smoothstep(.0,14.,rim);
       vSand.y=rim;`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
-      varying vec3 vSand;uniform float uTime;uniform float uScroll;
+      varying vec3 vSand;uniform float uTime;uniform float uScroll,uForest;uniform sampler2D uFronds;
       // Two refracted wave trains shear one another. Fold the moving
       // field before tracing ridges, so pools split and merge in the swell.
       vec2 littoral(vec2 p,float t){
@@ -336,9 +338,16 @@ export function makeSand(timeUniform,scrollUniform){
       float ca=caustic(uv*.69,uTime);
       diffuseColor.rgb+=vec3(.49,.61,.48)*ca*pool*(.51+.49*pockets);
       diffuseColor.rgb*=1.-.53*shore;
+      if(uForest>.001){
+        vec2 drift=vec2(.36*sin(1.53*uTime+uv.y*.97)+.14*cos(.8*uTime+uv.x*.7),.13*sin(uv.x+.8*uTime));
+        vec2 projected=(uv+vec2(30.,40.)+drift)/vec2(60.,320.);
+        float leaf=texture2D(uFronds,projected).r;
+        leaf+=.39*texture2D(uFronds,projected+vec2(.0034,.00071)).r;
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.36,.61,.57),clamp(leaf*uForest,0.,1.));
+      }
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.01,.045,.12),smoothstep(.0,5.,vSand.y));`);
   };material.customProgramCacheKey=()=> 'sand-caustics-v4';
-  const sand=new THREE.Mesh(geometry,material);sand.userData.brink=brink;sand.position.set(0,-4.45,-450);return sand;
+  const sand=new THREE.Mesh(geometry,material);sand.userData.brink=brink;sand.userData.canopy=canopy;sand.userData.shade=shade;sand.position.set(0,-4.45,-450);return sand;
 }
 export function makeParticles(){
   const random=rng(3841),p=[],sizes=[];for(let i=0;i<320;i++){p.push((random()-.5)*55,random()*17-4,-random()*95+14);sizes.push(.5+random());}

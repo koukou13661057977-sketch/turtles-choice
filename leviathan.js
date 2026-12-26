@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js';
-import {TAU,add,randomSource} from './marine.js?v=4.0.0';
+import {TAU,add,randomSource} from './marine.js?v=4.0.0-release';
 
 // A dedicated front-facing rig. Each vertex has a rest position and a
 // fully dilated position. Rakers are rooted in the same lip profile as

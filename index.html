@@ -1,12 +1,15 @@
 <!doctype html>
 <html translate="no" lang="zh-CN">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#1a414e">
   <meta name="description" content="一场120秒的海洋冒险。带领海龟寻找真正的水母，发现隐藏在海里的塑料。A 3D ocean adventure.">
-  <title>海龟的一口选择 · Turtle’s Choice</title>
+  <meta name="application-name" content="Blue Planet 4.0">
+<title>海龟的一口选择 · Turtle’s Choice</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%230c5861'/%3E%3Cellipse cx='32' cy='33' rx='16' ry='19' fill='%23ddf5a8'/%3E%3Ccircle cx='32' cy='10' r='7' fill='%23ddf5a8'/%3E%3Cpath d='M18 22 7 16 10 33M46 22 57 16 54 33M21 46 12 55 25 50M43 46 52 55 39 50' fill='%23ddf5a8'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=4.0.0">
+  <link rel="stylesheet" href="style.css?v=4.0.0-release">
 </head>
 <body>
 <button type="button" id="showreel" hidden>
@@ -22,9 +25,9 @@
     </a>
     <div class="header-tools"><a id="planet" class="planet" href="./blue/" data-i18n="planet">蓝色星球</a><details class="tune" id="tune"><summary data-i18n="tune">设置</summary><div class="tune-bar">
       <div class="music-control"><button id="music-btn" class="icon-button" aria-label="背景音乐" title="背景音乐"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/></svg></button><input id="music-volume" type="range" min="0" max="100" value="65" aria-label="音乐音量" title="音乐音量"></div>
-      <button id="quality-btn" class="icon-button quality-button" aria-label="切换画质" title="切换画质">HQ</button></div></details><button id="sound-btn" class="icon-button" aria-label="声音" title="声音"><svg id="sound-icon" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4Z"/><path class="sound-wave" d="M15 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
+      <button class="mobile-choice" id="control-toggle"></button><button id="quality-btn" class="icon-button quality-button" aria-label="切换画质" title="切换画质">HQ</button></div></details><button id="sound-btn" class="icon-button" aria-label="声音" title="声音"><svg id="sound-icon" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4Z"/><path class="sound-wave" d="M15 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
       
-      <button id="fullscreen-btn" class="icon-button" aria-label="全屏" title="全屏"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
+      <button id="fullscreen-btn" class="icon-button" aria-label="全屏" title="全屏"><svg viewBox="0 0 24 24"><path class="expand" d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><path class="collapse" d="M3 8h5V3m8 0v5h5M3 16h5v5m8 0v-5h5"/></svg></button>
       <span class="tool-divider"></span><select id="lang-btn" class="language-select" aria-label="游戏语言"><option value="zh" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option><option value="en" lang="en">English</option></select>
     </div>
   </header>
@@ -40,7 +43,7 @@
             <button id="standard-btn" type="button" aria-pressed="true" data-i18n="standard"></button>
             <button id="endless-btn" type="button" aria-pressed="false"><b aria-hidden="true">∞</b> <span data-i18n="endless"></span></button>
           </div>
-          <div id="gentle-row" hidden><span id="giant-note" data-i18n="giantNote"></span><label><input id="gentle" type="checkbox"> <span data-i18n="gentle"></span></label></div>
+          <div id="dive-warning" hidden><span id="giant-note" data-i18n="giantNote"></span></div>
         </div>
         <div class="view-picker" role="group" aria-labelledby="view-label">
           <span id="view-label" data-i18n="viewLabel">视角</span>
@@ -56,17 +59,26 @@
 
     <section id="game-ui" class="screen game-screen" hidden>
       <div id="touch-move" class="touch-move" role="group" data-i18n-aria="moveHint" aria-label="移动" hidden>
+        <button id="joystick" type="button" tabindex="-1" data-i18n-aria="stickLabel"><span id="joystick-thumb"></span></button>
         <button id="touch-up" type="button" tabindex="-1" data-i18n-aria="moveUp" aria-label="上浮">↑</button>
         <button id="touch-left" type="button" tabindex="-1" data-i18n-aria="moveLeft" aria-label="左移">←</button>
         <button id="touch-down" type="button" tabindex="-1" data-i18n-aria="moveDown" aria-label="下潜">↓</button>
         <button id="touch-right" type="button" tabindex="-1" data-i18n-aria="moveRight" aria-label="右移">→</button>
       </div>
       <div class="game-top"><div class="status-card"><span class="stat-label" data-i18n="health">生命</span><div id="hearts" class="hearts" role="img" aria-label="生命: 3 / 3"></div></div><div class="stage-display"><span id="stage-num">01 / 03</span><strong id="stage-label"></strong><span id="practice-label" hidden data-i18n="practice">练习中 · 不计分</span></div><div class="status-card score-card"><span class="stat-label" data-i18n="score">得分</span><strong id="score-value">000</strong></div></div>
-      <div class="timer-row"><span class="timer-icon">◷</span><strong id="timer-value">02:00</strong><div class="timer-track"><div id="timer-fill"></div></div><span id="miss-row" hidden><span data-i18n="missed"></span><strong id="miss-meter"></strong></span><span id="goal-count">0 / 13</span><span class="goal-label" data-i18n="jellies">水母</span><button id="pause-btn" class="icon-button small-pause" aria-label="暂停" data-i18n-aria="pause">Ⅱ</button></div>
+      <div class="timer-row"><span class="timer-icon">◷</span><strong id="timer-value">02:00</strong><div class="timer-track"><div id="timer-fill"></div></div><span id="miss-row" hidden><span data-i18n="missed"></span><strong id="miss-meter"></strong></span><span id="goal-count">0 / 13</span><span class="goal-label" data-i18n="jellies">水母</span><button type="button" class="icon-button" id="play-fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="expand" d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><path class="collapse" d="M3 8h5V3m8 0v5h5M3 16h5v5m8 0v-5h5"/></svg></button><button id="pause-btn" class="icon-button small-pause" aria-label="暂停" data-i18n-aria="pause">Ⅱ</button></div>
       <div class="streak-display" id="streak-display"><span data-i18n="streak">连续选对</span><strong id="streak-value">0</strong><span id="streak-pips" aria-hidden="true"></span></div><div id="notice" class="notice" role="status" aria-live="polite"></div>
       <div id="stage-card" class="stage-card" role="status" hidden><span id="stage-card-number"></span><strong id="stage-card-title"></strong><p id="stage-card-desc"></p></div><div id="meal-feedback" class="meal-feedback" role="status" hidden></div><div id="milestone" class="milestone" role="status" hidden></div><div id="encounter-cue" class="encounter-cue"></div><div class="journey-track" role="group" aria-label="潜游路线" data-i18n-aria="journey"><span id="journey-0"></span><span id="journey-1"></span><span id="journey-2"></span></div><div id="difficulty-badge" class="difficulty-badge"></div><div id="bite-prompt" class="bite-prompt" hidden><span class="absorb-icon">≈</span><span id="bite-label" data-i18n="bitePrompt">正在靠近 · 移开仍可躲避</span></div>
       <div id="tutorial-card" class="tutorial-card" hidden><span class="tutorial-step" id="tutorial-step"></span><h2 id="tutorial-title"></h2><p id="tutorial-text"></p><div id="tutorial-key" class="tutorial-key"></div><button id="tutorial-next" class="primary-button compact"><span data-i18n="next">继续</span><span>→</span></button><button id="tutorial-skip" class="text-button" data-i18n="skipTutorial">跳过教学</button></div>
       <div class="game-bottom"><div class="keyboard-hint"><span class="tiny-key">W A S D</span><span data-i18n="moveHint">移动</span><span class="tiny-key auto-key">AUTO</span><span data-i18n="eatHint">靠近自动吸附</span><span class="tiny-key">ESC</span><span data-i18n="pause">暂停</span></div><span id="speed-note" class="speed-note"></span></div>
+      <aside id="snare" hidden>
+        <div id="net-fibres" aria-hidden="true"></div>
+        <div class="net-box">
+          <div class="net-caption"><strong data-i18n="snagTitle"></strong><span id="tug-time"></span></div>
+          <div class="net-track"><div id="net-clock"></div></div>
+          <button id="tug-net" type="button"><span class="tap-copy" data-i18n="tapNet"></span><span class="key-copy" data-i18n="spaceNet"></span><b id="tug-count" aria-live="polite"></b></button>
+        </div>
+      </aside>
       <div id="dive-veil" hidden></div>
       <aside id="depth-shot" hidden>
         <small id="depth-from"></small>
@@ -77,7 +89,7 @@
       <div id="countdown" class="countdown" hidden>3</div>
     </section>
 
-    <section id="pause-screen" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="paused-title" hidden><div class="modal pause-modal"><select id="pause-lang-btn" class="language-select dialog-language" aria-label="游戏语言"><option value="zh" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option><option value="en" lang="en">English</option></select><div class="eyebrow" data-i18n="takeBreath">TAKE A BREATH</div><h2 id="paused-title" data-i18n="paused">海洋在等你</h2><p data-i18n="pausedDesc">游戏已暂停，时间和生命都会保留。</p><button id="resume-btn" class="primary-button"><span data-i18n="resume">继续游动</span><span>→</span></button><button id="surface-btn" hidden class="secondary-button" data-i18n="leaveDive"></button><button id="restart-btn" class="secondary-button" data-i18n="restart">重新挑战</button><button id="guide-pause-btn" class="text-button" data-i18n="guideFromPause">暂停着，去看看图鉴</button><button id="back-btn" class="text-button" data-i18n="backHome">返回首页</button></div></section>
+    <section id="pause-screen" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="paused-title" hidden><div class="modal pause-modal"><select id="pause-lang-btn" class="language-select dialog-language" aria-label="游戏语言"><option value="zh" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option><option value="en" lang="en">English</option></select><div class="eyebrow" data-i18n="takeBreath">TAKE A BREATH</div><h2 id="paused-title" data-i18n="paused">海洋在等你</h2><p data-i18n="pausedDesc">游戏已暂停，时间和生命都会保留。</p><button id="resume-btn" class="primary-button"><span data-i18n="resume">继续游动</span><span>→</span></button><div class="pause-controls"><button id="pause-control" class="mobile-choice"></button><button id="pause-fullscreen"></button></div><button id="surface-btn" hidden class="secondary-button" data-i18n="leaveDive"></button><button id="restart-btn" class="secondary-button" data-i18n="restart">重新挑战</button><button id="guide-pause-btn" class="text-button" data-i18n="guideFromPause">暂停着，去看看图鉴</button><button id="back-btn" class="text-button" data-i18n="backHome">返回首页</button></div></section>
 
     <aside id="coral-reveal" class="coral-reveal" role="status" aria-atomic="true" hidden>
       <span class="coral-reveal-title" data-i18n="coralLight">珊瑚之光</span>
@@ -103,15 +115,23 @@
       </div>
     </section>
     <section id="guide-screen" class="guide-screen" role="dialog" aria-modal="true" aria-labelledby="guide-title" hidden>
-      <div class="guide-top"><span class="eyebrow" data-i18n="guideEye">海洋辨认手册</span><div class="panel-tools"><select id="guide-lang-btn" class="language-select" aria-label="游戏语言"><option value="zh" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option><option value="en" lang="en">English</option></select><button id="guide-close-btn" class="secondary-button close-button"><span data-i18n="close">返回</span> ×</button></div></div>
-      <div id="guide-viewport" class="guide-viewport" tabindex="0" role="img" aria-label="旋转观察模型" data-i18n-aria="guideControls"><span id="guide-pin-1" class="model-pin">1</span><span id="guide-pin-2" class="model-pin">2</span><div class="rotate-caption" data-i18n="rotateHint">拖动旋转 · 方向键也可旋转</div></div>
-      <div class="guide-copy"><p data-i18n="guideIntro" class="guide-intro"></p><div id="guide-types" class="guide-types" role="group" aria-label="漂浮物" data-i18n-aria="drifters"><button data-guide-type="jelly"></button><button data-guide-type="moon" aria-pressed="false">海月水母</button><button data-guide-type="compass" aria-pressed="false">条纹水母</button><button data-guide-type="flowerHat"></button><button data-guide-type="friedEgg"></button><button data-guide-type="bag"></button><button data-guide-type="balloon"></button><button data-guide-type="film"></button><button data-guide-type="glove"></button><button data-guide-type="bottle"></button><button data-guide-type="cup"></button><button data-guide-type="mask"></button><button data-guide-type="wrapper"></button><button data-guide-type="sixPack"></button></div><span class="specimen-kind" id="guide-kind"></span><h2 id="guide-title"></h2><ol class="clues"><li id="guide-clue-1"></li><li id="guide-clue-2"></li></ol><p id="guide-detail"></p><div class="guide-variants"><span id="guide-variant"></span><button id="guide-variant-btn" class="text-button" data-i18n="nextVariant">换一种形态</button><button id="guide-reset-btn" class="text-button" data-i18n="resetView">重置视角</button></div><div class="eco-action"><span data-i18n="reviewLesson"></span><p id="guide-tip"></p></div></div>
+      <div class="guide-top"><span id="guide-eye" class="eyebrow" data-i18n="guideEye">海洋辨认手册</span><div class="panel-tools"><select id="guide-lang-btn" class="language-select" aria-label="游戏语言"><option value="zh" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option><option value="en" lang="en">English</option></select><button id="guide-close-btn" class="secondary-button close-button"><span data-i18n="close">返回</span> ×</button></div></div>
+      <div class="field-tabs" id="field-tabs" role="group" hidden><button id="drift-tab"></button><button id="life-tab"></button></div>
+      <div id="guide-viewport" class="guide-viewport" tabindex="0" role="img" aria-label="旋转观察模型" data-i18n-aria="guideControls"><span id="guide-pin-1" class="model-pin">1</span><span id="guide-pin-2" class="model-pin">2</span><div id="sealed-sighting" hidden aria-hidden="true"><i></i><b>?</b></div><div id="rotate-caption" class="rotate-caption" data-i18n="rotateHint">拖动旋转 · 方向键也可旋转</div></div>
+      <div class="guide-copy field-page" id="field-page" hidden>
+        <div class="field-selectors"><select id="field-zone"></select><select id="field-species"></select></div>
+        <div class="field-nav"><button id="field-prev">‹</button><span id="field-count"></span><button id="field-next">›</button></div>
+        <div id="field-entry" aria-live="polite"><span class="specimen-kind" id="field-kind"></span><h2 id="field-title"></h2><p id="field-note"></p></div>
+        <button class="secondary-button" id="field-reveal" hidden></button>
+        <div id="field-observed"><div id="field-zones"></div><button id="field-reset" class="text-button" data-i18n="resetView"></button></div>
+      </div>
+      <div class="guide-copy" id="guide-manual"><p data-i18n="guideIntro" class="guide-intro"></p><div id="guide-types" class="guide-types" role="group" aria-label="漂浮物" data-i18n-aria="drifters"><button data-guide-type="jelly"></button><button data-guide-type="moon" aria-pressed="false">海月水母</button><button data-guide-type="compass" aria-pressed="false">条纹水母</button><button data-guide-type="flowerHat"></button><button data-guide-type="friedEgg"></button><button data-guide-type="bag"></button><button data-guide-type="balloon"></button><button data-guide-type="film"></button><button data-guide-type="glove"></button><button data-guide-type="bottle"></button><button data-guide-type="cup"></button><button data-guide-type="mask"></button><button data-guide-type="wrapper"></button><button data-guide-type="sixPack"></button></div><span class="specimen-kind" id="guide-kind"></span><h2 id="guide-title"></h2><ol class="clues"><li id="guide-clue-1"></li><li id="guide-clue-2"></li></ol><p id="guide-detail"></p><div class="guide-variants"><span id="guide-variant"></span><button id="guide-variant-btn" class="text-button" data-i18n="nextVariant">换一种形态</button><button id="guide-reset-btn" class="text-button" data-i18n="resetView">重置视角</button></div><div class="eco-action"><span data-i18n="reviewLesson"></span><p id="guide-tip"></p></div></div>
     </section>
     <section id="board-screen" class="modal-backdrop board-backdrop" role="dialog" aria-modal="true" aria-labelledby="board-title" hidden><div class="modal board-modal"><div class="board-top"><span class="eyebrow" id="board-date"></span><div class="panel-tools"><select id="board-lang-btn" class="language-select" aria-label="游戏语言"><option value="zh" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option><option value="en" lang="en">English</option></select><button id="board-close-btn" class="text-button"><span data-i18n="close">返回</span> ×</button></div></div><h2 id="board-title" data-i18n="dailyTitle">今天的海洋观察员</h2><p id="board-intro" data-i18n="dailyDesc"></p><div class="board-filters" role="group" aria-label="选择难度" data-i18n-aria="difficultyLabel"><button id="board-easy" data-i18n="difficulty_easy" aria-pressed="false">低</button><button id="board-normal" data-i18n="difficulty_normal" aria-pressed="true">中</button><button id="board-hard" data-i18n="difficulty_hard" aria-pressed="false">高</button></div><select id="board-species" class="language-select" data-i18n-aria="chooseTurtle"></select><p id="board-summary" class="board-summary"></p><div class="board-table-wrap"><table><thead><tr><th data-i18n="rank"></th><th data-i18n="explorer"></th><th data-i18n="score"></th><th id="last-column" data-i18n="bestStreak"></th></tr></thead><tbody id="board-body"></tbody></table><p id="board-empty" data-i18n="emptyBoard"></p></div><p id="board-storage-note" hidden data-i18n="storageUnavailable"></p></div></section>
     <section id="loading" class="loading-screen"><div class="loading-mark">≈</div><p id="loading-label">正在潜入海洋 · Entering the ocean</p><div class="loading-line"></div></section>
     <section id="error-screen" class="modal-backdrop" hidden><div class="modal"><h2 data-i18n="errorTitle">暂时无法进入海洋</h2><p data-i18n="errorBody">这个浏览器未能启动3D画面。请在支持 WebGL 2 的 Chrome、Edge 或 Firefox 中开启硬件加速后重试。</p><button class="primary-button" id="reload-btn" data-i18n="reload">重新加载</button></div></section>
   </main>
   <div id="toast" class="toast" role="status"></div>
-  <script type="module" src="game.js?v=4.0.0"></script>
+  <script type="module" src="game.js?v=4.0.0-release"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
-import {anchor,berth,ROUTE_SPEED} from './course.js?v=4.0.0';
+import {anchor,berth,ROUTE_SPEED} from './course.js?v=4.0.0-release';
 import * as T from './vendor/three.module.js';
 
-import {add,meshKit,randomSource} from './marine.js?v=4.0.0';
+import {add,meshKit,randomSource} from './marine.js?v=4.0.0-release';
 
 // Local +X points away from the tear. The entire net flexes in Z.
 // Mesh, boundary cord, frayed ends and floats share each node.

@@ -1,5 +1,6 @@
+import {localGlow,makeRadiance} from './radiance.js?v=4.0.0-release';
 import * as THREE from './vendor/three.module.js';
-import {isFood,VARIANT_COUNT} from './catalog.js?v=4.0.0';
+import {isFood,VARIANT_COUNT} from './catalog.js?v=4.0.0-release';
 
 const TAU = Math.PI * 2;
 const sphere = new THREE.SphereGeometry(1, 32, 24);
@@ -437,11 +438,12 @@ function plasticSheet(){
   const m=translucent('#c6e0ee',.37,{roughness:.28,clearcoat:1});
   // Flickering highlights move across the sheet, without animating
   // its silhouette like a contracting bell. All clones share this light.
+  m.userData.tidal=makeRadiance();
   const reflection=m.userData.reflection={value:new THREE.Vector4(0,0,0,0)};
   m.onBeforeCompile=shader=>{
-    shader.uniforms.uPassingLight=reflection;
-    shader.vertexShader='varying vec2 vSheet;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSheet=uv;');
-    shader.fragmentShader='varying vec2 vSheet;uniform vec4 uPassingLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.uniforms.uPassingLight=reflection;Object.assign(shader.uniforms,m.userData.tidal);
+    shader.vertexShader='varying vec2 vSheet;varying vec3 vPlastic;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSheet=uv;vPlastic=(modelMatrix*vec4(position,1.)).xyz;');
+    shader.fragmentShader=localGlow+'varying vec2 vSheet;varying vec3 vPlastic;uniform vec4 uPassingLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec2 p=vSheet*vec2(6.283185,1.);
       float lines=sin(6.*p.x+3.*p.y+1.35*sin(3.*p.x+8.*p.y));
       float seam=sin(9.*p.x-13.*p.y+.7*cos(4.*p.x-7.*p.y));
@@ -453,7 +455,8 @@ function plasticSheet(){
       vec3 reflectDir=reflect(-normalize(vViewPosition),normal);
       float spec=.5+.5*sin(3.5*reflectDir.y+4.7*reflectDir.x+.9*lines+uPassingLight.w*1.42);
       float arc=pow(spec,9.)*(.14+.87*edge+.31*crease);
-      outgoingLight+=uPassingLight.rgb*(arc+.16*edge);
+      outgoingLight+=(uPassingLight.rgb*.52+seaLight(vPlastic)*1.9)*(arc+.16*edge);
+      outgoingLight*=1.-.63*bodyShade(vPlastic);
       diffuseColor.a=min(.78,diffuseColor.a*(.84+.77*crease+edge));
       #include <opaque_fragment>
     `);

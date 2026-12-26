@@ -1,3 +1,4 @@
+import {coursePose} from './course.js?v=4.0.0-release';
 import * as C from './vendor/three.module.js';
 
 // Measured along the spine starting at the tip of the rostrum.
@@ -172,7 +173,7 @@ void main(){
   vec3 base=vec3(.01,.02,.05),light=vec3(0.);
   float alpha=1.;
   if(unveil<.15){
-    // At a hundred metres the gills, shell plates and filaments merge
+    // In the distance the gills, shell plates and filaments merge
     // into the body. Do not blend every hidden fold through its silhouette.
     if((uvPart.z>.5&&uvPart.z<3.5)||uvPart.z>5.5)discard;
     base=vec3(0.);
@@ -383,14 +384,14 @@ function pulse(time,from,to,edge=1){
 export function veilfinPass(stage,t){
   if(stage===7&&t>=28.2&&t<30.1){
     const u=(t-28.2)/1.9;
-    return {id:'shadow',d:87+12*u,across:-.404+.213*u,up:.158+.058*u,width:.179,
+    return {id:'shadow',d:33.5+4*u,across:-.404+.213*u,up:.164+.058*u,width:.179,
       angle:PI,roll:-.038,bank:.13,fade:pulse(t,28.2,30.1,.39)*.39,
       skin:.002,lamps:0,fold:.59,speed:1.36};
   }
   if(stage===8&&t>=33.7&&t<38.2){
     const u=(t-33.7)/4.5;
-    return {id:'crossing',d:91+8*u,across:.32-.64*u,up:.127+.064*sin(PI*u),width:.475,
-      angle:-.035,roll:-.025,bank:-.13,fade:pulse(t,33.7,38.2,.87)*.71,
+    return {id:'crossing',d:34-4*u,across:.32-.64*u,up:.146+.070*sin(PI*u),width:.475,
+      angle:-.035,roll:-.025,bank:-.13,fade:pulse(t,33.7,38.2,1.08)*.54,
       skin:.061,lamps:0,fold:.33,speed:.98};
   }
   if(stage===9&&t>=23&&t<46){
@@ -403,6 +404,102 @@ export function veilfinPass(stage,t){
   }
   return null;
 }
+
+// Hydrodynamic footprint of the live mesh. A tail trace is evaluated from
+// its original station, so looking around, pausing or seeking never moves it.
+export function passageField(body,p,stage,time,soft){
+  if(!p)return null;
+  body.updateWorldMatrix(true,false);
+  const map=(x,y,z)=>new C.Vector3(x,y,z).applyMatrix4(body.matrixWorld);
+  const reach=p.id==='underside';
+  const head=map(-9.25,0,0),tail=map(7.34,1.32,.18),vector=tail.clone().sub(head);
+  const center=map(-1,.22,0),mid=vector.lengthSq();
+  const lamps=[];
+  if(reach)for(let i=0;i<8;i++){
+    const s=.816**i,x=-3.49+12.8*(1-s),k=C.MathUtils.clamp((x+6)/16,0,1);
+    const u=k*k*(3-2*k),phase=time*p.speed;
+    const wobble=u*u*1.63*sin(phase*1.19-x*.41)+u*.41*sin(.81*phase-.58*x);
+    // The upper, camera-facing chain of flank lights.
+    const rim=section(x,.504*PI,1);
+    lamps.push({at:map(x,rim[1],rim[2]+wobble),
+      power:p.lamps*p.fade*(.63+.37*cos(1.63*phase-.78*i))});
+  }
+  const intensity=p.fade*(soft?.54:1);
+  function away(point,out){
+    const t=C.MathUtils.clamp(((point.x-head.x)*vector.x+(point.y-head.y)*vector.y+(point.z-head.z)*vector.z)/mid,0,1);
+    return out.copy(point).sub(head).addScaledVector(vector,-t);
+  }
+  return {head,tail,center,vector,reach,lamps,intensity,away};
+}
+
+// A piece of disturbed water is left at each sampled station. Newer spirals
+// are tighter, older ones open, rise and disperse. Re-evaluating centres at
+// past route stations keeps the wake behind the animal at a fixed instant.
+export function createWake(scene){
+  const count=1120,g=new C.BufferGeometry();
+  const seed=new Float32Array(3*count),centers=Array.from({length:7},()=>new C.Vector4());
+  let key=733809;
+  const roll=()=>((key=Math.imul(1664525,key)+1013904223>>>0)/4294967296);
+  for(let i=0;i<seed.length;i++)seed[i]=roll();
+  g.setAttribute('position',new C.BufferAttribute(seed,3));
+  const uniforms={centers:{value:centers},elapsed:{value:0},power:{value:0}};
+  const mat=new C.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,blending:C.AdditiveBlending,
+    vertexShader:`
+      uniform vec4 centers[7];uniform float elapsed,power;
+      varying float alpha,icy;
+      void main(){
+        vec3 seed=position;
+        float age=seed.x*5.97;
+        int i=int(floor(age));
+        vec4 trail=mix(centers[i],centers[i+1],fract(age));
+        float inset=seed.y*2.-1.;
+        float turn=elapsed*1.38+seed.z*6.283185+2.5*age+.68*inset;
+        float r=1.3+age*.71+seed.y*3.9;
+        vec3 pt=trail.xyz+vec3(inset*6.8+r*sin(turn),r*cos(turn)+age*.93,r*.47*sin(turn)+inset*3.1);
+        vec4 mv=viewMatrix*vec4(pt,1.);
+        gl_Position=projectionMatrix*mv;
+        float d=-mv.z;
+        alpha=trail.w*(1.-smoothstep(2.1,6.,age))*smoothstep(.01,.62,age)*power*
+          smoothstep(1.,6.,d)*(1.-smoothstep(47.,82.,d))*(.21+.62*seed.y);
+        icy=step(.76,seed.z);
+        gl_PointSize=clamp((36.+28.*seed.y+icy*61.)/max(d,.5),1.2,18.);
+      }`,
+    fragmentShader:`
+      varying float alpha,icy;
+      void main(){
+        vec2 p=gl_PointCoord*2.-1.;float d=dot(p,p);
+        float fleck=exp(-d*4.)+icy*.28*exp(-abs(d-.47)*13.);
+        gl_FragColor=vec4(mix(vec3(.31,.62,.77),vec3(.83,.93,1.),icy),alpha*fleck);
+      }`
+  });
+  const cloud=new C.Points(g,mat),frame=new C.Object3D(),p=new C.Vector3(),rot=new C.Euler();
+  cloud.name='tail-eddies';cloud.frustumCulled=false;cloud.renderOrder=6;scene.add(cloud);
+  function update(stage,time,soft,high){
+    cloud.visible=stage===9&&time>32.4&&time<51.99;
+    if(!cloud.visible)return;
+    g.setDrawRange(0,high?count:470);
+    uniforms.elapsed.value=time;uniforms.power.value=soft?.27:.79;
+    for(let i=0;i<centers.length;i++){
+      const t=C.MathUtils.clamp(time-i,23,45.9999),a=veilfinPass(9,t);
+      coursePose(frame,9,t);frame.updateMatrixWorld();
+      const quiet=soft?.81:1;
+      // Inner edge of the return flow above the trailing ribbon.
+      p.set(7.45*10,1.51*8.2,(1.33+.8*sin(t*a.speed*1.19-3.1))*6.75);
+      p.multiplyScalar(quiet).applyEuler(rot.set(a.bank,a.angle,a.roll,'YXZ'));
+      p.x+=a.x;p.y+=a.y+3.2;p.z+=a.z-(soft?12:0);
+      // Water rolls up over the ribbon. The upper edge of the return
+      // current is displaced towards the axis of the departing jet.
+      p.x=23*Math.tanh(p.x/41);
+      p.y=p.y*.23-2.04;
+      p.z=-32+.35*p.z;
+      p.applyMatrix4(frame.matrixWorld);
+      centers[i].set(p.x,p.y,p.z,a.fade*ss(t,32.4,36.7));
+    }
+  }
+  return {cloud,update,hide(){cloud.visible=false;}};
+}
+
 export function createVeilfin(scene){
   let animal;
   function hide(){if(animal)animal.group.visible=false;}
@@ -416,16 +513,20 @@ export function createVeilfin(scene){
     const body=prepare().group;
     body.visible=true;
     if(p.d){
-      const height=2*p.d*Math.tan((camera?.fov??63)*PI/360);
-      const width=height*(camera?.aspect??16/9);
-      const scale=width*p.width/20.5;
-      body.position.set(p.across*width,p.up*height,-p.d);
-      if(camera)body.position.applyQuaternion(camera.quaternion);
+      // Keep the crossing inside the gap in the rock. A very wide
+      // viewport otherwise puts the head beyond the far trench wall.
+      const aspect=camera?.aspect??16/9;
       const first=model.view==='first';
-      body.position.y+=first?.19:4.5;body.position.z+=first?2.94:12;
-      // The flatter chase view would otherwise see the shadow behind
-      // the chasm rim. Lift it just above the crest.
-      if(!first)body.position.y+=.088*height;
+      const depth=p.d*Math.min(1,(16/9)/aspect)*(first?1:.89);
+      const height=2*depth*Math.tan((camera?.fov??63)*PI/360);
+      const width=height*aspect;
+      const scale=width*p.width/20.5;
+      body.position.set(p.across*width,p.up*height,-depth);
+      if(camera)body.position.applyQuaternion(camera.quaternion);
+      // Anchor to the route centre, independent of player input. In chase
+      // view the passage now stays below the timer on landscape phones.
+      body.position.y+=first?.19:4.5+.008*height;
+      body.position.z+=first?2.94:12;
       body.scale.set(scale,.79*scale,.59*scale);
     }else{
       const scale=soft?.81:1;
@@ -434,5 +535,6 @@ export function createVeilfin(scene){
     }
     body.rotation.set(p.bank,p.angle,p.roll,'YXZ');
     animal.update(t*p.speed,p.skin,p.lamps,p.fade*(soft?.72:1),p.fold);
+    return passageField(body,p,stage,t,soft);
   }};
 }

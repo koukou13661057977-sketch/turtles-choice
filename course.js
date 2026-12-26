@@ -2,7 +2,7 @@
 // Integrate heading by arc length once. Nothing in this chart depends on
 // animation time, camera pose, difficulty, frame rate, or player input.
 import * as T from './vendor/three.module.js';
-import {DIVE_DURATIONS} from './endless.js?v=4.0.0';
+import {DIVE_DURATIONS} from './endless.js?v=4.0.0-release';
 export const ROUTE_SPEED=6.4;
 const turns=[
  [[0,0],[4,-4],[10,12],[17,-10],[23,-3],[28,0]],

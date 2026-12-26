@@ -1,27 +1,38 @@
-import {coursePose,station,anchor,berth} from './course.js?v=4.0.0';
+import {makeRadiance,lightTide} from './radiance.js?v=4.0.0-release';
+import {makeSpecimen} from './specimens.js?v=4.0.0-release';
+import {coursePose,station,anchor,berth} from './course.js?v=4.0.0-release';
 import * as THREE from './vendor/three.module.js';
-import {ABSORB_RADIUS,MOUTH_Z} from './rules.js?v=4.0.0';
-import {isFood} from './catalog.js?v=4.0.0';
-import {createTurtleModel,createTargetModels,createDistantTurtle,createPaddleMaterial,animateTurtle,animateJelly} from './models.js?v=4.0.0';
-import {makeShallows,makeSeagrassBank,makeCoralGarden,makeSand,makeParticles,makeFish,makeOutcrops,makeReefPassage} from './habitat.js?v=4.0.0';
-import {VICTORY_SECONDS,SPECIAL_VICTORY_SECONDS,victoryPose,coralVictoryPose,createVictoryBubbles,createVictoryLight,createCoralCelebration,createVictoryStage} from './victory.js?v=4.0.0';
-export {createTargetModels} from './models.js?v=4.0.0';
+import {ABSORB_RADIUS,MOUTH_Z} from './rules.js?v=4.0.0-release';
+import {isFood} from './catalog.js?v=4.0.0-release';
+import {createTurtleModel,createTargetModels,createDistantTurtle,createPaddleMaterial,animateTurtle,animateJelly} from './models.js?v=4.0.0-release';
+import {makeShallows,makeSeagrassBank,makeCoralGarden,makeSand,makeParticles,makeFish,makeOutcrops,makeReefPassage} from './habitat.js?v=4.0.0-release';
+import {VICTORY_SECONDS,SPECIAL_VICTORY_SECONDS,victoryPose,coralVictoryPose,createVictoryBubbles,createVictoryLight,createCoralCelebration,createVictoryStage} from './victory.js?v=4.0.0-release';
+export {createTargetModels} from './models.js?v=4.0.0-release';
 
-import {makeWaterSurface,makeLightShafts} from './lighting.js?v=4.0.0';
-import {createFauna,ROUTE_SPEED} from './fauna.js?v=4.0.0';
-import {createThermal} from './thermal.js?v=4.0.0';
-import {createWaterway} from './waterway.js?v=4.0.0';
-import {createCurrent} from './current.js?v=4.0.0';
-import {createVeilfin,prepareVeilfin} from './veilfin.js?v=4.0.0';
-import {prepareFace} from './leviathan.js?v=4.0.0';
-import {ABYSS_SECONDS,DIVE_DURATIONS} from './endless.js?v=4.0.0';
-import {createAbyss} from './abyss.js?v=4.0.0';
-import {createDescent} from './descent.js?v=4.0.0';
+import {makeWaterSurface,makeLightShafts} from './lighting.js?v=4.0.0-release';
+import {createFauna,ROUTE_SPEED} from './fauna.js?v=4.0.0-release';
+import {createThermal} from './thermal.js?v=4.0.0-release';
+import {createWaterway} from './waterway.js?v=4.0.0-release';
+import {createCurrent} from './current.js?v=4.0.0-release';
+import {createWake,createVeilfin,prepareVeilfin} from './veilfin.js?v=4.0.0-release';
+import {prepareFace} from './leviathan.js?v=4.0.0-release';
+import {ABYSS_SECONDS,DIVE_DURATIONS} from './endless.js?v=4.0.0-release';
+import {createAbyss} from './abyss.js?v=4.0.0-release';
+import {createDescent} from './descent.js?v=4.0.0-release';
 
 const flatPlastic=new Set(['bag','film','mask','glove','wrapper','sixPack']);
 
 
 const C=THREE;
+// Cap oversized mobile drawing buffers independently of CSS viewport size.
+// Re-evaluate after rotation and fullscreen, preserving the manual HQ switch.
+function drawingRatio(high=true,adaptive=false){
+  const mobile=globalThis.matchMedia?.('(pointer:coarse)')?.matches;
+  const cap=mobile?1.6e6:5.2e6;
+  const scale=Math.sqrt(cap/Math.max(1,innerWidth*innerHeight));
+  const base=Math.min(devicePixelRatio,high?1.75:1,Math.max(.75,scale));
+  return adaptive?Math.max(.65,.75*base):base;
+}
 const clamp=C.MathUtils.clamp;
 const smooth=(a,b,t)=>C.MathUtils.lerp(a,b,1-Math.exp(-t));
 const GAME_LAYER=0,VICTORY_LAYER=1;
@@ -30,7 +41,7 @@ const shareWithVictory=object=>object.traverse(child=>child.layers.enable(VICTOR
 export class OceanWorld {
   constructor(container){
     this.renderer=new C.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));this.renderer.setSize(innerWidth,innerHeight);
+    this.renderer.setPixelRatio(drawingRatio());this.renderer.setSize(innerWidth,innerHeight);
     this.renderer.outputColorSpace=C.SRGBColorSpace;this.renderer.toneMapping=C.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.08;
     container.appendChild(this.renderer.domElement);
     this.scene=new C.Scene();this.scene.background=new C.Color('#449caa');this.scene.fog=new C.FogExp2('#449caa',.017);
@@ -43,13 +54,14 @@ export class OceanWorld {
     this.ventLight=new C.PointLight(0xff5420,0,12,1.62);this.scene.add(this.ventLight);
     const bounce=new C.DirectionalLight('#e3f5e3',.8);bounce.position.set(0,-3,6);this.scene.add(bounce);this.bounce=bounce;
     this.turtle=createTurtleModel('leatherback');this.turtleSpecies='leatherback';this.turtleCache=new Map([['leatherback',this.turtle]]);this.scene.add(this.turtle);
-    this.meshPool=new Map();this.guideCache=new Map();this._mouthVector=new C.Vector3();this.mainFrameValid=false;this.lastFrozen=false;this.adaptiveQuality=false;
+    this.meshPool=new Map();this.guideCache=new Map();this.specimens=new Map();this._mouthVector=new C.Vector3();this.mainFrameValid=false;this.lastFrozen=false;this.adaptiveQuality=false;
     this.mode='home';this.time=0;this.homeBlend=1;this.targets=[];this.nextId=1;this.biteTime=0;
     this.timeUniform={value:0};this.scrollUniform={value:0};
+    this.radiance=makeRadiance();
     this.variants=[createTargetModels(0),createTargetModels(1),createTargetModels(2)];this.targetModels=this.variants[0];this.reflections=new Set();
     for(const list of this.variants)for(const name of ['bag','film','glove'])list[name].traverse(m=>{
       const light=m.material?.userData.reflection?.value;
-      if(light)this.reflections.add(light);
+      if(light){this.reflections.add(light);m.material.userData.tidal=this.radiance;}
     });
     this.decor=[];this.clusters=[];
     this.palette=['#1083ad','#0c6166','#124688'].map(c=>new C.Color(c));this.waterColour=this.palette[0].clone();this.happyTime=0;
@@ -148,6 +160,7 @@ export class OceanWorld {
   }
   updatePaddles(enabled,model,dt){
     this.swimmerView.visible=enabled;
+    this.swimmerView.rotation.z=0;
     if(!enabled)return;
     const pigment=this.paddleSkin.userData.uniforms;
     pigment.paddleKind.value=this.turtleSpecies==='leatherback'?0:this.turtleSpecies==='green'?1:this.turtleSpecies==='hawksbill'?2:3;
@@ -221,13 +234,35 @@ export class OceanWorld {
     this.guideObject=this.guideCache.get(key);this.guideType=type;
     this.guideRig.add(this.guideObject);this.guideRig.rotation.set(.08,-.35,0);this.guideStill=2;
   }
-  rotateGuide(dx,dy){this.guideRig.rotation.y+=dx*.009;this.guideRig.rotation.x=clamp(this.guideRig.rotation.x+dy*.007,-.65,.65);this.guideStill=5;}
+  setSpecimen(id,still=false){
+    this.mainFrameValid=false;this.guideRig.clear();
+    this.guideType=null;this.guideStill=still?Infinity:3;
+    this.guideRig.rotation.set(.08,-.34,0);
+    this.guideObject=null;
+    if(!id)return;
+    const cache=this.specimens,item=cache.get(id)??makeSpecimen(id);
+    cache.delete(id);cache.set(id,item);
+    this.guideObject=item;this.guideRig.add(item);
+    if(cache.size>8){
+      for(const [key,old] of cache){
+        if(old.userData.keep)continue;
+        cache.delete(key);old.userData.release();break;
+      }
+    }
+  }
+  rotateGuide(dx,dy){this.guideRig.rotation.y+=dx*.009;this.guideRig.rotation.x=clamp(this.guideRig.rotation.x+dy*.007,-.65,.65);if(this.guideStill!==Infinity)this.guideStill=5;}
   renderGuide(rect,dt,overlay=false){
     if(!rect||rect.width<1||rect.height<1)return;
     for(const light of this.reflections)light.set(0,0,0,0);
     this.mainFrameValid=false;
+    this.radiance.poolA.value.w=this.radiance.poolB.value.w=this.radiance.shadeBody.value.w=0;
     this.guideTime+=dt;this.guideStill=Math.max(0,this.guideStill-dt);
     if(!this.guideDragging&&!this.guideStill)this.guideRig.rotation.y+=dt*.14;
+    if(!this.guideObject){
+      this.renderer.setScissorTest(false);this.renderer.setViewport(0,0,innerWidth,innerHeight);
+      this.renderer.setClearColor('#173f49');this.renderer.clear();return;
+    }
+    this.guideObject.userData.tick?.(this.guideTime);
     if(isFood(this.guideType))animateJelly(this.guideObject,this.guideTime,0);
     this.guideCamera.aspect=rect.width/rect.height;this.guideCamera.updateProjectionMatrix();
     // Fit the current rotated specimen, including long tentacles and ear loops, in any viewport.
@@ -252,10 +287,16 @@ export class OceanWorld {
     this.guideObject.updateWorldMatrix(true,false);this.guideCamera.updateMatrixWorld();
     return anchors.map(a=>{const p=new C.Vector3(...a).applyMatrix4(this.guideObject.matrixWorld).project(this.guideCamera);return {x:(p.x+1)*rect.width/2,y:(1-p.y)*rect.height/2};});
   }
-  resize(){this.mainFrameValid=false;this.camera.aspect=innerWidth/innerHeight;this.camera.updateProjectionMatrix();this.renderer.setSize(innerWidth,innerHeight);}
+  resize(){
+    this.mainFrameValid=false;this.camera.aspect=innerWidth/Math.max(1,innerHeight);this.camera.updateProjectionMatrix();
+    const ratio=drawingRatio(this.highQuality!==false,this.adaptiveQuality);
+    if(this.renderer.getPixelRatio?.()!==ratio)this.renderer.setPixelRatio(ratio);
+    this.particles.material.uniforms.uPixelRatio.value=ratio;
+    this.renderer.setSize(innerWidth,innerHeight);
+  }
   quality(high){
     this.highQuality=high;this.adaptiveQuality=false;this.mainFrameValid=false;
-    const ratio=high?Math.min(devicePixelRatio,1.75):1;this.renderer.setPixelRatio(ratio);this.renderer.setSize(innerWidth,innerHeight);
+    const ratio=drawingRatio(high);this.renderer.setPixelRatio(ratio);this.renderer.setSize(innerWidth,innerHeight);
     this.particles.visible=high;this.particles.material.uniforms.uPixelRatio.value=ratio;this.surface.visible=high;
     // Keep both sides of the grass corridor on lower quality; reduce blade density instead.
     for(const bank of this.clusters){const grass=bank.getObjectByName('tall-seagrass');if(grass)grass.count=high?68:40;}
@@ -265,7 +306,7 @@ export class OceanWorld {
   applyAdaptiveQuality(){
     if(this.adaptiveQuality||!this.highQuality)return false;
     this.adaptiveQuality=true;this.mainFrameValid=false;
-    const ratio=Math.max(.75,Math.min(devicePixelRatio,1.75)*.75);
+    const ratio=drawingRatio(true,true);
     this.renderer.setPixelRatio(ratio);this.renderer.setSize(innerWidth,innerHeight);
     this.particles.material.uniforms.uPixelRatio.value=ratio;return true;
   }
@@ -392,14 +433,14 @@ export class OceanWorld {
   }
   prepareRoute(stage,dive){
     const high=this.highQuality&&!this.adaptiveQuality;
-    this.waterway??=createWaterway(this.scene);
+    this.waterway??=createWaterway(this.scene,this.radiance,this.sand.userData.canopy);
     if(this.waterway.prepare(stage,high))return;
     if(this.warmPrograms('coast',this.waterway.root,this.ring,this.swimmerView,this.bitePulse,this.mealSpark))return;
     // Stage two has an instanced kelp shader that doesn't exist in the
     // shallow banks. Compile it during the countdown / preceding dive,
     // including a sprint where there is no cut before the kelp forest.
     if(stage<2&&this.warmPrograms('kelp',this.biomes[1]))return;
-    this.fauna??=createFauna(this.scene);
+    this.fauna??=createFauna(this.scene,this.radiance);
     if(this.fauna.warm(stage,high))return;
     if(this.warmPrograms('school-'+stage,this.fauna.root))return;
     if(stage===0&&this.warmPrograms('targets',...Object.values(this.targetModels)))return;
@@ -443,6 +484,14 @@ export class OceanWorld {
       model={...model,stage:9,view:'first',autoActive:false,moving:true,speed:model.speed??ROUTE_SPEED,
         dive:{time:DIVE_DURATIONS[9]+victory.elapsed,quiet:true,soft:victory.soft,flow:{}}};
     }else this.drawAbyss?.hide();
+    // Ease the visual lean and eye offset to rest before control passes to
+    // the ending, even when the swimmer is holding a direction at the cut.
+    // Only the pose changes here. Steering and collision stay on the clock.
+    if(!film&&model.stage===9&&model.dive?.quiet){
+      const end=DIVE_DURATIONS[9];
+      const lean=1-C.MathUtils.smoothstep(model.dive.time,end-.85,end);
+      if(lean<1)model={...model,vx:model.vx*lean,vy:model.vy*lean};
+    }
     const freeze=model.paused||(!film&&!!victory?.reduced)||!!heldVictory;
     // Paused/board overlays are HTML; retain their unchanged ocean framebuffer.
     if(freeze&&this.lastFrozen&&this.mainFrameValid&&!model.reviewRect)return;
@@ -530,6 +579,8 @@ export class OceanWorld {
     }
     this.previousBank=bankAngle*.85;
     const scroll=tracked?ROUTE_SPEED:0;
+    this.passageField=null;
+    if(model.stage!==9)this.eddies?.hide();
     const deep=model.dive&&model.stage>=3&&!home&&!pose&&!model.countdown;
     if(deep){
       this.current??=createCurrent(this.scene);
@@ -557,10 +608,15 @@ export class OceanWorld {
           anchor(zone,routeClock,jelly.position);animateJelly(jelly,t,i);
         }
       }
-      if(info.stage>=7)this.veilfin.update(tdt,model,info);
+      if(info.stage>=7)this.passageField=this.veilfin.update(tdt,model,info);
       else this.veilfin?.hide();
+      if(info.stage===9){
+        this.eddies??=createWake(this.scene);
+        this.eddies.update(9,routeClock,info.soft,info.high);
+      }
       this.inDeep=true;
     }else{
+    this.eddies?.hide();
     if(this.inDeep){
       this.inDeep=false;
       this.current.hide();this.veilfin?.hide();
@@ -609,6 +665,7 @@ export class OceanWorld {
     this.rays.userData.advance(-travel,stage,canopy,tracked?travel/ROUTE_SPEED:undefined);
     this.surface.material.uniforms.level.value=stage;
     this.surface.material.uniforms.canopy.value=canopy;
+    this.sand.userData.shade.value=active&&stage===1?.64+.36*canopy:0;
     this.surface.position.y=12+4*this.biomeWeights[1]+11*this.biomeWeights[2];
     this.sun.intensity*=1-canopy*tdt*1.73;
     this.passage.uniforms.brink.value=brink;
@@ -664,11 +721,12 @@ export class OceanWorld {
     }
     const jets=active&&deep&&(model.stage===6||model.stage===9);
     let pulse=0;
+    if(jets){this.ventLight.color.setHex(0xff5420);this.ventLight.distance=12;}
     if(jets)this.thermal??=createThermal(this.scene,this.ventLight);
     if(jets)pulse=this.thermal.update({...model.dive,stage:model.stage,high:this.highQuality&&!this.adaptiveQuality},this.camera);
     else this.thermal?.hide();
     if(active){
-      this.waterway??=createWaterway(this.scene);
+      this.waterway??=createWaterway(this.scene,this.radiance,this.sand.userData.canopy);
       const sky=this.waterway.update(tdt,model,{...model.dive,pulse,time:routeClock,stage:model.stage,high:this.highQuality&&!this.adaptiveQuality});
       if(model.stage===3)this.sun.intensity=1.14+1.47*sky.sun;
       if(model.stage>=4){
@@ -676,7 +734,7 @@ export class OceanWorld {
         this.sun.intensity=1.74+1.28*pulse;
         if(model.stage>=7){
           // A cyan reflection slides along the swimmer when the animal passes.
-          const glint=model.stage===9?(.39+.61*Math.sin(routeClock*.68)**2)*nearPass:0;
+          const glint=this.passageField?.reach?.17*this.passageField.intensity:0;
           this.rim.intensity+=glint*1.26;
           this.sun.intensity=1.36+.66*glint+pulse*1.24;
         }
@@ -684,9 +742,10 @@ export class OceanWorld {
     }else if(model.countdown||model.endlessHome)this.prepareRoute(0,model.endlessHome||model.expedition||!!model.dive);
     else this.waterway?.hide();
     if(active){
-      this.fauna??=createFauna(this.scene);
-      this.fauna.update(model.stage??0,routeClock,model.player,this.highQuality&&!this.adaptiveQuality,model.dive?.soft);
+      this.fauna??=createFauna(this.scene,this.radiance);
+      this.fauna.update(model.stage??0,routeClock,model.player,this.highQuality&&!this.adaptiveQuality,model.dive?.soft,this.passageField);
     }else this.fauna?.hide();
+    lightTide(this,zone,routeClock,active,model.player,pulse,model.dive?.flow,this.passageField);
     if(this.targets.length){
       const stage=model.stage,dark=stage===5?1-C.MathUtils.smoothstep(routeClock,31,36):
         stage===8?1-C.MathUtils.smoothstep(routeClock,49,58):stage===9?1-C.MathUtils.smoothstep(routeClock,66,72):1;
@@ -760,7 +819,19 @@ export class OceanWorld {
     }
     if(model.victory)this.holdVictory(model.victory);
     this.updateVictory(victory,model.player,pose);
-    if(film)this.drawAbyss.update(this.renderer,victory);
+    if(film){
+      this.drawAbyss.update(this.renderer,victory);
+      if(!victory.reduced&&!victory.soft){
+        const tt=victory.elapsed,drag=C.MathUtils.smoothstep(tt,2.16,2.68);
+        // Pull at the tips while the wrists remain outside the frame.
+        for(const {pivot,blade} of this.paddles){
+          pivot.rotation.z+=Math.sign(pivot.position.x)*drag*.23;
+          blade.rotation.x-=drag*.19;
+          pivot.position.y-=drag*.12;
+        }
+        this.swimmerView.rotation.z=.017*drag*Math.sin(26*tt);
+      }
+    }
     this.renderer.render(this.scene,this.camera);this.mainFrameValid=true;this.lastFrozen=!!freeze;
     if(model.reviewRect)this.renderGuide(model.reviewRect,dt,true);
   }

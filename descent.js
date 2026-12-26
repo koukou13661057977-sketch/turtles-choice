@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.js';
-import {createLandmarks,coralArch} from './drop.js?v=4.0.0';
-import {animateTurtle} from './models.js?v=4.0.0';
+import {createLandmarks,coralArch} from './drop.js?v=4.0.0-release';
+import {animateTurtle} from './models.js?v=4.0.0-release';
 
 // Depth is local to the expedition, independent of the lane's height.
 export const DEPTHS=[3,14,32,68,125,220,360,550,830,1200];

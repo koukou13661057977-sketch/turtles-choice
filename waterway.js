@@ -1,11 +1,13 @@
+import {blockedRay} from './acoustics.js?v=4.0.0-release';
+import {localGlow,makeRadiance} from './radiance.js?v=4.0.0-release';
 import * as T from './vendor/three.module.js';
-import {meshKit,randomSource} from './marine.js?v=4.0.0';
-import {coast,depth} from './relief.js?v=4.0.0';
-import {ROUTE_SPEED,fixTerrain,anchor} from './course.js?v=4.0.0';
-import {whalefall,trench} from './trench.js?v=4.0.0';
-import {blueGarden,fault} from './thermal.js?v=4.0.0';
-import {harbour} from './harbour.js?v=4.0.0';
-import {shaft} from './lighting.js?v=4.0.0';
+import {meshKit,randomSource} from './marine.js?v=4.0.0-release';
+import {coast,depth} from './relief.js?v=4.0.0-release';
+import {ROUTE_SPEED,fixTerrain,anchor} from './course.js?v=4.0.0-release';
+import {whalefall,trench} from './trench.js?v=4.0.0-release';
+import {blueGarden,fault} from './thermal.js?v=4.0.0-release';
+import {harbour} from './harbour.js?v=4.0.0-release';
+import {shaft} from './lighting.js?v=4.0.0-release';
 const {sin,cos}=Math;
 const {smoothstep,clamp}=T.MathUtils;
 const waters=[
@@ -15,11 +17,25 @@ const waters=[
  [0x163a4e,0x6a96a9,0x04121f,-.21,.8],[0x09203f,0x244a7f,0x010212,.09,.56],[0x030b16,0x063449,0x01010a,.09,.26]
 ];
 const vec=c=>new T.Vector3((c>>16)/255,((c>>8)&255)/255,(c&255)/255);
-const common=`
+const common=localGlow+`
+uniform float t;
+uniform vec4 front,spine;
 uniform vec3 horizon,lightColor,abyss;
+vec3 fromSpine(vec3 pos){
+  vec3 d=pos-front.xyz;
+  return d-spine.xyz*clamp(dot(d,spine.xyz)/max(.001,dot(spine.xyz,spine.xyz)),0.,1.);
+}
+vec3 wash(vec3 pos,float gain){
+  if(front.w<.0001)return vec3(0.);
+  vec3 dir=fromSpine(pos);
+  float r=length(dir);
+  float push=front.w*gain*(1.-smoothstep(4.,19.+38.*spine.w,r));
+  vec3 norm=dir/max(.11,r),along=normalize(spine.xyz);
+  return (norm*.87-along*.62+cross(along,norm)*sin(r*.36-t*2.7)*1.32)*push;
+}
 
 uniform vec2 source;
-uniform float t,zone,soft,wind,pulse,crush,afterglow;
+uniform float zone,soft,wind,pulse,crush,afterglow;
 varying vec3 w;
 float hash(vec3 p){
   p=fract(p*.1031);p+=dot(p,p.zyx+33.33);return fract((p.x+p.y)*p.z);
@@ -65,10 +81,21 @@ vec3 ambientWater(vec3 d){
     if(zone>4.5&&zone<5.5){
       c*=1.-.18*crush;
       c+=vec3(.042,.113,.154)*crush;
+      // A distant layer of blue plankton lifts and splits over the open gaps.
+      vec3 cloudPos=(cameraPosition+38.*d)*vec3(.056,.124,.046);
+      float veil=noise3(cloudPos+vec3(t*.066,t*.038,0.));
+      float threads=noise3(cloudPos*2.21+vec3(0.,.4*veil,-.058*t));
+      float haze=smoothstep(.52,.92,.71*veil+.47*threads)*smoothstep(-.21,.51,abs(d.y));
+      c+=mix(vec3(.035,.154,.29),vec3(.16,.038,.33),threads)*haze*(1.-crush)*.68;
       c+=vec3(.29,.172,.056)*afterglow*exp(-4.1*dot(uv-vec2(.13,-.24),uv-vec2(.13,-.24)));
     }
     if(zone>5.5&&zone<6.5)c+=pulse*vec3(.36,.084,.016)*exp(-3.*abs(d.y+.2));
     if(zone>7.5)c*=1.-(zone<8.5?.41:.81)*crush;
+    if(front.w>0.){
+      vec3 mist=cameraPosition+32.*d;
+      c*=1.-.85*bodyShade(mist);
+      c+=seaLight(mist)*.09;
+    }
   }
   return c+soft*vec3(.045,.084,.105);
 }`;
@@ -91,6 +118,7 @@ void main(){
     else a.x+=motion.y*flow;
   }
   w=position+(a-p);
+  if(front.w>0.&&motion.y>0.)w+=wash(w,motion.y*.39);
   if(zone>5.5&&zone<6.5&&pulse>0.&&soft<.5){
     float heat=pulse*exp(-abs(p.y+2.7)*.19)*smoothstep(4.,12.,distance(w,cameraPosition));
     w.x+=.079*heat*sin(4.*w.y-7.*t+1.86*p.x);
@@ -121,6 +149,18 @@ void main(){
   if(zone<2.5){
     c+=lightColor*(.12+.26*sun)*sheen+.079*albedo;
     c*=1.29;
+    float living=smoothstep(.15,.39,max(albedo.r-albedo.b,albedo.b-albedo.g));
+    float micro=noise3(p*vec3(14.,12.,11.)+ridge*2.);
+    float pores=smoothstep(.66,.81,micro+.064*sin(p.y*31.));
+    float tips=pow(clamp(1.-abs(micro-.66),0.,1.),26.);
+    float nearReef=living*(1.-smoothstep(6.,18.,dist));
+    c*=1.-.33*pores*nearReef;
+    c+=vec3(1.,.79,.55)*nearReef*tips*(.16+.22*sun);
+    if(zone>.5&&zone<1.5){
+      float fern=.64+.36*sin(2.4*p.y+t*.74+sin(p.x*1.92+p.y*1.67));
+      c*=.85+.21*fern;
+      c+=vec3(.14,.19,.037)*rim*fern;
+    }
   }else if(zone<3.5){
     float lace=sin(p.z*5.+p.x*4.+sin(p.x*2.+p.z*5.)+wind*2.19)*sin(p.z*3.7+p.x*2.);
     float boughs=abs(sin(p.x*3.46+p.z*1.94+ridge*2.14+pits*.57+wind*.4))+.064*cos(17.*p.z);
@@ -138,6 +178,12 @@ void main(){
     float crust=smoothstep(.61,.9,pits*.32+.21*ridge+.63*grit);
     c*=1.-.35*crust*(1.-rim);
     c+=vec3(.25,.087,.018)*gold*(.43+.64*sun)*crust;
+    float eroded=abs(sin(p.y*4.37+.46*p.x+ridge*4.38+.21*sin(p.z*6.)+pits*.57));
+    float bedding=smoothstep(.16,.85,1.-abs(n.y));
+    float split=(1.-smoothstep(.021,.14,eroded))*bedding;
+    c*=1.-.51*split;
+    c+=vec3(.16,.077,.035)*gold*bedding*smoothstep(.82,.92,grit);
+    c=mix(c,vec3(.02,.16,.24),.39*smoothstep(10.,39.,dist));
   }else if(zone<4.5){
     float spot=smoothstep(.18,.81,ridge*.72+pits*.42);
     float rust=smoothstep(.3,.81,ridge+pits*.29);
@@ -147,6 +193,11 @@ void main(){
     c+=lightColor*(.22*sheen+.23*fleckLight)*sun;
     c=mix(c,c*vec3(1.44,.88,.67),rust*.79);
     c+=spot*vec3(.06,.095,.053)*sun;
+    float iron=smoothstep(.28,.51,albedo.r+.47*albedo.g)*(1.-smoothstep(.12,.27,albedo.b-albedo.r));
+    float drips=noise3(p*vec3(4.4,.38,4.4)+ridge*.61);
+    float patina=smoothstep(.51,.78,.46*drips+.31*pits+.37*ridge)*iron;
+    c=mix(c,c*vec3(.86,.44,.21)+vec3(.14,.035,.012),patina);
+    c*=1.-.22*patina*smoothstep(.71,.93,noise3(p*18.));
     c+=vec3(.15,.29,.23)*rim*.49;
   }else if(zone<5.5){
     float alive=1.-smoothstep(5.,30.,dist);
@@ -205,6 +256,11 @@ void main(){
     outTint*=.102+.898*night;
   }
   c=mix(c,outTint,emissive);
+  if(zone>2.5){
+    vec3 glow=seaLight(w);
+    c+=glow*(.33+.44*rim+.22*sun)*(.91+.18*pits);
+    c*=1.-bodyShade(w);
+  }
   float fog=1.-exp(-(.00061+.00016*step(4.5,zone))*dot(d,d));
   gl_FragColor=vec4(mix(c+soft*.052,ambientWater(normalize(d)),fog),1.);
 }`;
@@ -243,9 +299,14 @@ void main(){
     alpha=.68*pow(max(0.,sin(u*3.14159)),.69);size*=.49+1.76*u;
     col+=vec3(.063,.091,.12)*smoothstep(.24,.94,u)*(.28+.61*rand);
   }else if(kind<3.5){
-    float sand=smoothstep(16.8,18.1,t)*(1.-smoothstep(19.,21.,t));
-    w.y+=sand*(.26+rand*1.68);w.x+=sand*2.55*rand;
-    size*=2.73;alpha=sand*.22;
+    float lag=rand*.44+.16*abs(a.x+3.51);
+    float age=max(t-17.03-lag,0.);
+    float sand=smoothstep(0.,.69,age)*(1.-smoothstep(1.04,3.17,age));
+    float expansion=age*(1.+.19*sin(rand*33.3));
+    w.x+=(a.x+3.51)*.74*expansion-.34*age;
+    w.z+=(a.z+125.)*.28*expansion+.7*age;
+    w.y+=min(age,.8+rand)*(.43+.86*rand)+.17*sand*sin(age*4.+rand*15.);
+    size*=1.31+1.47*age;alpha=sand*(.17+.26*rand);
   }else if(kind<4.5){
     w.y+=.711*sin(t*.71+rand*3.14159);w.x+=sin(a.z*.54+t*.71);
     alpha=.56+.29*sin(t*1.37+rand*6.28);
@@ -268,10 +329,24 @@ void main(){
   }else if(kind<9.5){
     float spark=step(.21,sin(t*4.)+.72*sin(t*11.)+.37);
     alpha=.23+.72*spark;size*=1.7;
-  }else{
+  }else if(kind<10.5){
     float beat=mod(t-22.4,2.8);
     float signal=1.-step(.1,min(beat,min(abs(beat-.39),abs(beat-.78))));
     alpha=.12+.88*signal*step(22.4,t)*(1.-step(26.12,t));
+  }else{
+    float phase=rand*55.+t*(.47+.31*rand);
+    w.x+=.76*sin(phase)+.21*wind;
+    w.z+=.44*cos(phase);
+    w.y+=cos(phase*.47)+.28*sin(phase*2.);
+    alpha=(.48+.28*sin(phase*2.))*(kind<11.5?.8:.64);
+    size*=kind<11.5?1.71:1.11;
+  }
+  if(front.w>0.){
+    vec3 surge=wash(w,.86+2.4*rand);
+    w+=surge;
+    alpha*=1.-.83*bodyShade(w);
+    col+=seaLight(w)*.59;
+    size+=.023*length(surge);
   }
   vec4 p=viewMatrix*vec4(w,1.);
   float d=-p.z;
@@ -290,14 +365,23 @@ void main(){
     float billow=noise3(vec3(a*7.4,t*.72))+.39*noise3(vec3(a*14.81,t*1.24));
     r+=.37*(billow-.71)*smoothstep(.1,.81,r);
   }
+  if(kind>10.5){
+    vec2 q=gl_PointCoord*2.-1.;
+    float a=t*.79+col.x*13.+gl_FragCoord.w;
+    q=mat2(cos(a),sin(a),-sin(a),cos(a))*q;
+    q.y+=.21*q.x*q.x;
+    float leaf=1.-smoothstep(.47,.96,length(q*vec2(1.,2.7)));
+    gl_FragColor=vec4(col*(.83+.28*smoothstep(-.05,.015,q.y)),alpha*leaf);return;
+  }
   float f=1.-smoothstep(.03,1.,r);
   if((kind>.5&&kind<1.5)||kind>3.5)f=.25*f+exp(-51.*r*r);
   gl_FragColor=vec4(col,alpha*f);
 }`;
 
-export function createWaterway(scene){
+export function createWaterway(scene,radiance=makeRadiance(),canopy=null){
+  const beacon={center:new T.Vector3(),strength:0};
   let stage=-1;
-  const root=new T.Group(),chunks=new Map(),lights=[],uniforms={};
+  const root=new T.Group(),chunks=new Map(),lights=[],uniforms={...radiance};
   root.name='habitat-route';scene.add(root);
   for(const k of ['zone','t','wind','soft','pulse','crush','afterglow','source','horizon','lightColor','abyss'])uniforms[k]={value:0};
   const program=(v,f,options)=>new T.ShaderMaterial({uniforms,vertexShader:common+v,fragmentShader:common+f,...options});
@@ -324,6 +408,18 @@ export function createWaterway(scene){
     const level=+fine;
     if(group&&group.userData.levels[level]!==undefined)return group;
     const b=meshKit(!fine),from=i*span,to=from+span,r=randomSource(2451+stage*16807+i*1007);
+    const tips=[];
+    if(stage===1)canopy?.bind(b,i);
+    if(stage===5){
+      const addPoint=b.point;
+      b.point=(p,c,size,kind)=>{
+        if(kind===1&&size>=.51&&size<.6){
+          const at=new T.Vector3(...p);
+          tips.push(anchor(stage,0,at));
+        }
+        addPoint(p,c,size,kind);
+      };
+    }
     if(stage<=3)coast(b,r,stage,from,to);
     else if(stage===4)harbour(b,r,from,to);
     else if(stage===5)blueGarden(b,r,from,to);
@@ -332,7 +428,7 @@ export function createWaterway(scene){
     else trench(b,r,from,to,stage);
     const geo=b.count()?fixTerrain(b.mesh(),stage):null;
     if(!group){
-      group=new T.Group();group.userData.levels=[];
+      group=new T.Group();group.userData.levels=[];group.userData.tips=tips;
       if(geo){
         const mesh=new T.Mesh(geo,land);mesh.name='contour-'+stage+'-'+i;
         group.add(mesh);group.userData.land=mesh;
@@ -392,16 +488,29 @@ export function createWaterway(scene){
     const behind=stage===4?8.1:4.4;
     const a=Math.max(0,Math.floor((t-behind)/span)),last=Math.floor((t+(high?12.55:10.3))/span);
     for(const i of chunks.keys())if(i<a||i>last)free(i);
+    beacon.strength=0;beacon.center.set(0,0,0);
+    let weight=0;
     for(let i=a;i<=last;i++){
       // Use the original detail when changing quality until a new batch
       // enters the view. Avoid synchronously rebuilding every visible bank.
       const old=chunks.get(i),near=high&&i*span<t+5.88;
       const group=!near&&old?old:build(i,near);
-      const {levels,land,snow}=group.userData;
+      const {levels,land,snow,tips}=group.userData;
+      if(stage===5&&Math.abs(i*span-t)<5.7){
+        for(let n=0;n<tips.length;n+=6){
+          const tip=tips[n],ds=tip.distanceToSquared(bg.position);
+          const light=1-smoothstep(ds,65,418);
+          const power=light*light*(.51+.49*sin(2.7*t+.33*tip.z+.29*tip.x-tip.y*.3));
+          weight+=power;beacon.center.addScaledVector(tip,power);
+        }
+      }
       if(land)land.geometry=(high&&levels[1])||levels[0]||levels[1];
 
       group.visible=i*span<t+(high?10.8:8.6);
       snow.geometry.setDrawRange(0,high?Infinity:Math.max(63,snow.geometry.attributes.position.count-98));
+    }
+    if(weight>0){
+      beacon.center.divideScalar(weight);beacon.strength=1-Math.exp(-weight*.39);
     }
     lights.forEach((mesh,i)=>{
       mesh.visible=(stage===3||stage===4)&&(high||i%2===0)||stage===8&&i===0&&t>=19&&t<29;
@@ -424,5 +533,6 @@ export function createWaterway(scene){
     });
     return {sun,dusk};
   }
-  return {root,update,prepare,hide(){if(stage>=0){root.visible=false;reset();}}};
+  function blocked(zone,ear,source){return zone===stage&&root.visible&&blockedRay(chunks,ear,source);}
+  return {root,beacon,update,prepare,blocked,hide(){if(stage>=0){root.visible=false;reset();}}};
 }

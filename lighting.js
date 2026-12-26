@@ -1,4 +1,4 @@
-import {anchor} from './course.js?v=4.0.0';
+import {anchor} from './course.js?v=4.0.0-release';
 import * as T from './vendor/three.module.js';
 
 // Surface gradients and shafts sample the same world-space swell. No

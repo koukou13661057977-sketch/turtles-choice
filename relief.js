@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.js';
-import {TAU,meshKit,randomSource,mix,shade,add,V} from './marine.js?v=4.0.0';
-import {banks,ROUTE_SPEED} from './fauna.js?v=4.0.0';
+import {TAU,meshKit,randomSource,mix,shade,add,V} from './marine.js?v=4.0.0-release';
+import {banks,ROUTE_SPEED} from './fauna.js?v=4.0.0-release';
 const {PI,cos,sin,pow,abs,sqrt}=Math;
 const {smoothstep,clamp}=T.MathUtils;
 export const span=(n,fn)=>Array.from({length:n},(_,i)=>fn(i));
@@ -107,7 +107,7 @@ export function stag(b,r,p,h,color){
     }
   }
 }
-function brain(b,r,p,h){
+export function brain(b,r,p,h){
   b.ball(p,[h,.76*h,.95*h],0x63632d,.11,18,9);
   for(let j=0;j<22;j++){
     const q=span(24,i=>{
@@ -117,7 +117,7 @@ function brain(b,r,p,h){
     b.tube(q,h*.054,j%2?0xf7b83e:0xdbef64,4,.14);
   }
 }
-function anemone(b,r,p,h){
+export function anemone(b,r,p,h){
   b.ball(p,[h*.5,h*.29,h*.45],0xf4647e,.18);
   for(let i=0;i<40;i++){
     const a=i*2.394,u=sqrt(i/40),l=h*(.34+.45*r()),q=polar(p,a,.46*h*u);
@@ -126,7 +126,7 @@ function anemone(b,r,p,h){
     b.ball(tip,h*.036,0xffe7a2,.52,5,3,.48);
   }
 }
-function clam(b,r,p,h){
+export function clam(b,r,p,h){
   b.ball(add(p,[0,.23*h,0]),[.97*h,.54*h,.53*h],0x0757a8,.33,21,10);
   for(const side of [-1,1]){
     b.grid(40,8,(u,v)=>{
@@ -148,6 +148,7 @@ export function kelp(b,r,p,h,c,arch=false){
   for(let i=2;i<14;i++){
     const q=path[i],side=i%2?1:-1,w=.23+.26*r(),l=1.18+1.02*r();
     const a=i*1.48+g;
+    if(b.castLeaf)b.castLeaf(q,add(q,[1.05*side,l,sin(a)*.61]),w);
     b.grid(2,7,(u,v)=>{
       const edge=(u-.5)*2*sin(PI*v)**.62,spin=v*1.8+a;
       b.v(add(q,[(.31*v+.74*v*v)*side+w*edge*cos(spin),l*v-.18*edge*edge+.12*edge*cos(v*13),w*edge*sin(spin)+sin(a)*v*.61]),
@@ -156,7 +157,7 @@ export function kelp(b,r,p,h,c,arch=false){
     if(i%4===0)b.ball(q,[.113,.15,.103],0xbcb94d,.15,6,3,i*.07);
   }
 }
-function star(b,r,p,h){
+export function star(b,r,p,h){
   const c=r()>.55?0xf67d27:0xf54f40;
   for(let i=0;i<5;i++){
     const q=polar(p,i*TAU/5,h,.035);
@@ -194,6 +195,21 @@ export function anchoredLife(b,r,stage,from,to){
                  [x+s*1.19,y-2.25,p[2],1.24,1.47,shade(stone,.74)]],12,.13);
       }
     }
+    if(name==='parrot'){
+      // The same pecking target is present in high and low geometry.
+      const perch=add(p,[s*.743*size,.287*size,0]),sr=randomSource(9307+(time*100|0));
+      b.rod(add(perch,[.21*s,-.49,0]),perch,.13,0xe96552,.082,7);
+      b.ball(perch,.114,0xfed078,.26,9,5);
+      for(let i=0;i<9;i++){
+        const base=polar(p,i*2.4,.17+sr()*.59,-.12);base[0]+=1.16*s;
+        const v=polar(base,i*1.76,.141,.32+sr()*.59);
+        b.rod(base,v,.08,0xe27554,.033,6);b.ball(v,.054,0xffc980,.23,7,4);
+      }
+    }
+    if(name==='octopus'){
+      const side=add(p,[s*1.42,.07,0]);
+      b.ball(side,[.73,.81,1.19],0x534a68,.11,10,6);
+    }
     if(name==='clown')anemone(b,r,add(p,[.37*s,-.11,.12]),size*1.38);
     if(name==='eel'&&stage!==4){
       for(let i=0;i<7;i++){
@@ -203,6 +219,8 @@ export function anchoredLife(b,r,stage,from,to){
       b.ball(add(p,[s*.65,0,0]),[.2,.54,.54],0x071523);
     }
     if(name==='seahorse'||name==='dragon'){
+      // A thin branch through the curled tail, anchored at the pivot.
+      b.tube([add(p,[.61*s,-.36,.54]),add(p,[.016*s,-.012,.27]),add(p,[0,0,-.26]),add(p,[.38*s,.51,-.47])],[.052,.031,.021,.011],0xa5bf5e,7,.14);
       b.tube([add(p,[.83*s,-.72,.39]),add(p,[.21*s,.17,.15]),add(p,[-.08*s,-.13,0]),add(p,[.7*s,1.56,-.31])],[.081,.061,.035,.008],0xb4b03f,6,.15,[0,.06,.08,.23]);
     }
   }
@@ -294,8 +312,12 @@ function beach(b,r,t,side,z){
     }
     if(grass)for(let j=0;j<4;j++)kelp(b,r,add(p,[side*(j*.89+.32),-.71,r()*2.8]),1.35+(t-22)*.51*r(),0x6f9d43);
   }
-  if(t>=16&&t<21&&side<0){
-    for(let j=0;j<33;j++)b.point([-3.8+2.9*(r()-.5),-4.09+r()*.54,z-4.8*r()],0xffecc3,.17+.35*r(),3);
+  if(t>=19&&t<20&&side<0){
+    const sand=randomSource(19171);
+    for(let j=0;j<172;j++){
+      const a=sand()*TAU,span=.16+Math.sqrt(sand());
+      b.point([-3.51+span*cos(a)*1.01,-4.24+sand()*.2,depth(20)+span*sin(a)*1.85],j%4?0xffefce:0xcfb586,.054+.31*sand(),3);
+    }
   }
   if(t<10&&side<0||t>17&&t<23&&side>0){
     strata(b,r,side*(15.8+r()*7.8),-1.4+3.56*r(),z,4.24+r()*2,8.27,4.11,0x4f7777,0x79aba2,10);
@@ -325,6 +347,7 @@ function forest(b,r,t,side,z){
   for(let j=0;j<6;j++){
     const q=[side*(5+r()*7.5),r()*8-3.6,z+r()*6];
     b.sheet(q,add(q,[.036,.08,0]),add(q,[.18,.17,-.085]),add(q,[.15,.13,-.05]),j%2?0x96ac5b:0xc69e55,.21,1);
+    b.point([q[0]*.51,q[1]+.33,q[2]],j%2?0xa7c259:0xf0bd52,.08+.047*(j%3),11);
   }
 }
 function shelfBed(b,r,p,side,h){

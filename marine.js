@@ -114,5 +114,5 @@ export function meshKit(coarse=false){
     if(geometry.getAttribute('position').count)geometry.computeBoundingSphere();
     return geometry;
   }
-  return {v,count,face,join,cap,point,rod,tube,stone,sheet,beam,ring,ball,grid,mesh};
+  return {coarse,v,count,face,join,cap,point,rod,tube,stone,sheet,beam,ring,ball,grid,mesh};
 }

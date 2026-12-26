@@ -1,6 +1,6 @@
-import {FOOD_TYPES, TRASH_TYPES, isFood} from './catalog.js?v=4.0.0';
-import {advanceTargets, applyMeal, difficultyConfig, MOUTH_Z, stageSpeed, tide} from './rules.js?v=4.0.0';
-import {planEncounter} from './encounters.js?v=4.0.0';
+import {FOOD_TYPES, TRASH_TYPES, isFood} from './catalog.js?v=4.0.0-release';
+import {advanceTargets, applyMeal, difficultyConfig, MOUTH_Z, stageSpeed, tide} from './rules.js?v=4.0.0-release';
+import {planEncounter} from './encounters.js?v=4.0.0-release';
 
 // One uninterrupted traverse. Only active play advances the route clock.
 export const DIVE_DURATIONS = Object.freeze([30,45,45,40,40,40,40,55,60,75]);
@@ -14,7 +14,7 @@ const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
 export function beginEndless(s,seed=Math.floor(Math.random()*4294967296)){
   Object.assign(s,{
     endless:true,seed:seed>>>0,stage:0,elapsed:0,time:0,stageStart:0,lap:0,flow:STILL,
-    misses:0,missedTotal:0,recovery:0,netHit:-1,ventHit:-1,injuries:0,shield:0,
+    snag:null,netsFreed:0,netsLost:0,misses:0,missedTotal:0,recovery:0,netHit:-1,ventHit:-1,injuries:0,shield:0,
     stageBonus:0,plasticAtEntry:s.plastic
   });
 }
@@ -97,8 +97,30 @@ export function hazard(s,time){
   }
   return vent?{...STILL,vent}:STILL;
 }
+// A snag holds the route and all encounters on the same frame. The only
+// clock still ticking is the escape window, so a slow tap cannot cost two hits.
+const RESCUE={easy:[3,6],normal:[4,5],hard:[5,4.5]};
+function releaseNet(s,free){
+  s.snag=null;
+  if(free)s.netsFreed++;
+  else{
+    s.netsLost++;s.streak=0;
+    if(!s.shield&&!--s.lives){s.status='finished';s.outcome='tangled';}
+  }
+  s.shield=Math.max(s.shield,free?.8:1.65);
+}
+export function tugNet(s){
+  if(!s.endless||s.status!=='running'||!s.snag)return false;
+  if(++s.snag.pulls===s.snag.goal)releaseNet(s,true);
+  return true;
+}
 export function tickEndless(s,dt,player){
   if(!s.endless||s.status!=='running'||!Number.isFinite(dt)||dt<=0)return false;
+  if(s.snag){
+    s.snag.left=Math.max(0,s.snag.left-dt);
+    if(s.snag.left<1e-7)releaseNet(s,false);
+    return false;
+  }
   const duration=DIVE_DURATIONS[s.stage];
   s.time=s.time+dt>=duration-1e-8?duration:s.time+dt;
   s.elapsed=s.stageStart+s.time;
@@ -108,7 +130,9 @@ export function tickEndless(s,dt,player){
   if(net&&!net.hit&&player&&Math.abs(net.z-3)<.65&&
       (net.gap?Math.abs(player.x)>net.gap-.18:Math.abs(net.x-player.x)<net.width/2+.18)&&
       Math.abs(net.y-player.y)<net.height/2+.18){
-    s.netHit=net.id;net.hit=true;s.slow=Math.max(s.slow,1.1);
+    s.netHit=net.id;net.hit=true;
+    const [goal,limit]=RESCUE[s.difficulty];
+    s.snag={pulls:0,goal,limit,left:limit};
   }
   if(vent?.active&&!vent.hit&&player&&!s.shield&&Math.abs(vent.z-3)<1.62&&
       Math.abs(vent.x-player.x)<vent.r&&player.y<vent.top){
@@ -118,7 +142,7 @@ export function tickEndless(s,dt,player){
   return s.time>=duration;
 }
 export function nextStage(s){
-  if(!s.endless||s.status!=='running'||s.time<DIVE_DURATIONS[s.stage])return 0;
+  if(!s.endless||s.status!=='running'||s.snag||s.time<DIVE_DURATIONS[s.stage])return 0;
   const last=s.stage===LAST;
   const award=(s.plastic===s.plasticAtEntry?20:0)+(last?30:0);
   s.stageBonus+=award;s.score+=award;s.bonus+=award;
@@ -131,7 +155,7 @@ export function nextStage(s){
 }
 export function returnDive(s){
   if(!s.endless||!['running','paused'].includes(s.status))return false;
-  s.status='finished';s.outcome='returned';return true;
+  s.snag=null;s.status='finished';s.outcome='returned';return true;
 }
 
 // A group retains the outcome of the other jelly after it has left the
@@ -153,7 +177,7 @@ function resolveFood(s,t,ate){
   }
 }
 export function collectDive(s,items,player,dt){
-  if(!s.endless||s.status!=='running'||!Number.isFinite(dt)||dt<=0)return [];
+  if(!s.endless||s.status!=='running'||s.snag||!Number.isFinite(dt)||dt<=0)return [];
   for(const t of items){
     if(t.eaten||t.consumed||!t.motion)continue;
     const p=clamp((t.z+35)/19,0,1),k=p*p*(3-2*p);
@@ -186,8 +210,8 @@ const BEATS=[3.1,2.95,2.8,2.65,2.53,2.42,2.32];
 const FORMS={
   // Gate rows have no edible and never accrue a miss.
   easy:['pair','row','split','pair','row','four','pair','step','rest','split','gate','pair'],
-  normal:['row','four','split','step','pair','cross','gate','row','six','rest','four','split','cross','step'],
-  hard:['four','split','step','six','cross','four','gate','split','six','step','row','cross','rest','six','four','split','step']
+  normal:['row','four','split','step','pair','cross','gate','row','six','rest','four','split','row','step'],
+  hard:['four','cross','step','six','cross','four','gate','split','six','step','cross','cross','rest','six','four','split','step']
 };
 const GRID=[-3.96,-1.32,1.32,3.96],ROW=[-3.05,0,3.05],LEVELS=[-1.18,1.49];
 function formation(s,i){
@@ -195,6 +219,12 @@ function formation(s,i){
   if(s.stage===3)return ['pair','pair','row','step','split','pair','row','four','rest','step'][i%10];
   if((s.stage===5||s.stage===7)&&i===2)return 'chain';
   if(s.stage===5&&i===6||s.stage===7&&i===5)return 'slot';
+  // Place longer patterns away from vents and nets. They require most
+  // of the lane, and cannot be spliced into a hazard by a random draw.
+  if(s.stage===8&&s.difficulty!=='easy'){
+    if(i===3||s.difficulty==='hard'&&i===12)return 'chain';
+    if(i===8||s.difficulty==='hard'&&i===16)return 'slot';
+  }
   const sequence=FORMS[s.difficulty];
   const key=sequence[(i+3*(s.stage-4))%sequence.length];
   if((key==='six'||key==='cross')&&s.stage<5)return key==='six'?'split':'step';
@@ -232,7 +262,7 @@ function route(s,wave,flight){
     if(centre&&(form==='four'||form==='cross'||form==='six'))form='row';
     if((side||high||centre)&&form==='gate')form='row';
     if(high&&form==='step')form='split';
-    if(side&&(form==='six'||form==='cross'))form='split';
+    if((side||high)&&(form==='six'||form==='cross'))form='split';
     const options=[];
     const xs=form==='four'?GRID:ROW;
     const layered=['six','split','cross'].includes(form);
@@ -259,7 +289,7 @@ function route(s,wave,flight){
   return plan;
 }
 export function planDive(s,wave){
-  if(!s.endless||s.status!=='running'||!Number.isSafeInteger(wave)||wave<0||wave>40)return null;
+  if(!s.endless||s.status!=='running'||s.snag||!Number.isSafeInteger(wave)||wave<0||wave>40)return null;
   const stage=s.stage,speed=cruiseSpeed(s),shallow=stage<3;
   const z=shallow?-38:WAVE_Z,flight=(MOUTH_Z-3.75-z)/speed;
   const reserve=flight+3.75/(1.9+speed*.12)+.63+Math.min(flight,s.slow)*.52;
@@ -299,8 +329,12 @@ export function planDive(s,wave){
     const lower=LEVELS[y===LEVELS[0]?1:0];
     const swap=form==='cross';
     add(x,y,food,0,swap?other:x);add(other,y,null,0,swap?x:other);
-    add(x,lower,null,-.6);
-    if(s.difficulty!=='easy')add(other,lower,swap&&!high?FOOD_TYPES[(pick+1)%FOOD_TYPES.length]:null,-.6);
+    add(x,lower,null,-.6,swap?other:x);
+    if(s.difficulty!=='easy'){
+      // The lower pair trades places in the opposite direction, leaving
+      // both safe destinations fixed for the last stretch.
+      add(other,lower,swap&&!high?FOOD_TYPES[(pick+1)%FOOD_TYPES.length]:null,-.6,swap?x:other);
+    }
   }else if(form==='gate'){
     for(const tx of ROW)if(tx!==x)for(const ty of LEVELS)add(tx,ty,null);
   }else if(form==='step'){

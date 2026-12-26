@@ -1,10 +1,11 @@
 <!doctype html>
 <html translate="no" lang="zh-Hant"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="application-name" content="Blue Planet 4.0"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>蓝色星球 · Blue Planet</title>
 <meta name="theme-color" content="#f5f5ed">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='22' fill='%23073848'/%3E%3Cpath d='M4 23q6 -6 20 0t20 0M7 31q5 -6 17 0t17 0' fill='none' stroke='%23cbfaf4' stroke-width='3'/%3E%3Ccircle cx='26' cy='13' r='5' fill='%23ff8652'/%3E%3C/svg%3E">
-<link rel="stylesheet"  href="planet.css?v=4.0.0">
+<link rel="stylesheet"  href="planet.css?v=4.0.0-release">
 </head>
 <body>
 <header><div class="brand"><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2"><circle cx="22" cy="22" r="20"/><path d="M2 21q7 -7 20 0t20 0M4 28q5 -7 18 0t18 0M8 35q5 -5 14 0t14 0"/><circle cx="25" cy="11" r="4" fill="#ed6638" stroke="none"/></svg>BLUE PLANET</div>
@@ -35,21 +36,22 @@
 <path fill="#c9e9f2" d="M0 393L158 432L390 440H0ZM560 377L640 334L585 409L452 430Z"/>
 <ellipse fill="#679bbb" opacity=".28" cx="280" cy="379" rx="111" ry="15"/><ellipse fill="#679bbb" opacity=".28" cx="422" cy="384" rx="58" ry="10"/>
 </svg><canvas aria-hidden="true"></canvas><span class="tag" id="ice">南極</span></div>
-<div class="detail"><div><h2 id="pname">企鵝歸巢之路</h2><p id="pp">穿過漏油海峽，帶魚回家。</p></div><span class="go">↗</span></div></a>
+<div class="detail"><div><h2 id="pname">企鵝歸巢之路</h2><p id="pp">躲開油污，帶魚回家。普通模式可玩 3v3。</p></div><span class="go">↗</span></div></a>
 </section></main>
 <dialog><button id="close" aria-label="Close">×</button><img src="qr.svg" alt="QR"><p id="scan">掃碼選遊戲</p></dialog>
 <script>
 const by=id=>document.getElementById(id),params=new URLSearchParams(location.search);
 const copy={
- zh:['蓝色星球','摊位','普通','热带珊瑚礁','南极冰湾','海龟的一口选择','认出水母，挑战无尽深潜。','企鹅归巢之路','绕开油污，带鱼回家。','扫码选游戏'],
- 'zh-Hant':['藍色星球','攤位','普通','熱帶珊瑚礁','南極冰灣','海龜的一口選擇','認出水母，挑戰無盡深潛。','企鵝歸巢之路','繞開油污，帶魚回家。','掃碼選遊戲'],
- en:['Blue Planet','Booth','Standard','Tropical reef','Antarctic bay','Turtle’s Choice','Catch jellies. Try Endless Dive.','Penguin: Homebound','Avoid the oil. Bring fish home.','Scan to pick a game']};
+ zh:['蓝色星球','摊位','普通','热带珊瑚礁','南极冰湾','海龟的一口选择','认出水母，挑战无尽深潜。','企鹅归巢之路','躲开油污带鱼回家，或组队挑战 3v3。','扫码选游戏'],
+ 'zh-Hant':['藍色星球','攤位','普通','熱帶珊瑚礁','南極冰灣','海龜的一口選擇','認出水母，挑戰無盡深潛。','企鵝歸巢之路','躲開油污帶魚回家，或組隊挑戰 3v3。','掃碼選遊戲'],
+ en:['Blue Planet','Booth','Standard','Tropical reef','Antarctic bay','Turtle’s Choice','Catch jellies. Try Endless Dive.','Penguin: Homebound','Dodge the oil or race in 3v3.','Scan to pick a game']};
 let mode=params.get('mode')==='normal'?'normal':'booth',lang=params.get('lang');
 if(!Object.hasOwn(copy,lang))lang='zh-Hant';
 function refresh(){
  by('language').value=lang;document.documentElement.lang=lang==='zh'?'zh-Hans':lang;
- document.title=copy[lang][0]+' · '+(lang==='en'?'Ocean games':'Blue Planet');
+ document.title=copy[lang][0]+' 4.0 · '+(lang==='en'?'Ocean games':'Blue Planet');
  ['title','booth','normal','reef','ice','tname','tp','pname','pp','scan'].forEach((id,i)=>by(id).textContent=copy[lang][i]);
+ if(mode==='booth')by('pp').textContent=lang==='en'?'Bring fish home. Play 3v3 in Standard.':lang==='zh-Hant'?'躲開油污，帶魚回家。普通模式可玩 3v3。':'躲开油污，带鱼回家。普通模式可玩 3v3。';
  for(const id of ['booth','normal'])by(id).setAttribute('aria-pressed',mode===id);
  const query='?lang='+lang+'&mode='+mode;
  by('turtle').href='../'+query;
@@ -59,5 +61,5 @@ by('language').onchange=e=>{lang=e.target.value;refresh()};
 for(const id of ['booth','normal'])by(id).onclick=()=>{mode=id;refresh()};
 by('qr').onclick=()=>document.querySelector('dialog').showModal();by('close').onclick=()=>document.querySelector('dialog').close();refresh();
 </script>
-<script type="module" src="portrait.js?v=4.0.0"></script>
+<script type="module" src="portrait.js?v=4.0.0-release"></script>
 </body></html>
