@@ -620,8 +620,8 @@ Object.assign(STRINGS.en,{
 const diveCopy={
   diveRanking:['✦ 抵达终点。同分看进度，再看谁误食少。','✦ 抵達終點。同分看進度，再看誰誤食少。','✦ Reached the end. Ties favour progress, then fewer mistakes.'],
   expedition:['玩法','玩法','Mode'],standard:['限时 120 秒','限時 120 秒','120 s sprint'],endless:['无尽深潜','無盡深潛','Endless dive'],
-  gentleNote:['十段 · 巨兽从上方游过','十段 · 巨獸從上方游過','10 zones · No jump scare'],
-  giantNote:['十段 · 有巨兽突袭','十段 · 有巨獸突襲','10 zones · Jump scare'],
+  gentleNote:['十段','十段','10 zones'],
+  giantNote:['十段','十段','10 zones'],
   diveHint:['漏掉 4 波扣 1 ♥，吃 2 只抵 1 格。','漏掉 4 波扣 1 ♥，吃 2 隻抵 1 格。','Miss 4 waves, lose 1 ♥. Eat 2 to clear a miss.'],
   leaveDive:['返航结算','回航結算','Surface & finish'],returnTitle:['平安返航','平安回航','Back at the surface'],
   diveOver:['深潜结束','深潛結束','Dive complete'],missedOut:['错过了太多水母','錯過太多水母','Too many missed jellyfish'],

@@ -6,7 +6,7 @@ import {DIVE_KEY} from './progress.js?v=4.0.0-release';
 import {OceanWorld} from './world.js?v=4.0.0-release';
 import {DURATION,DIFFICULTIES,difficultyConfig,TRASH_TYPES,newRound,startRound,tickRound,collectNearby,advanceTargets,stageSpeed,reviewType,tide,steer,slowDuration} from './rules.js?v=4.0.0-release';
 import {OceanMusic} from './music.js?v=4.0.0-release';
-import {STRINGS} from './i18n.js?v=4.0.0-release';
+import {STRINGS} from './i18n.js?v=4.0.0-lobby';
 import {BOARD_KEY,BOOTH_RETURN_SECONDS,localDay,readBoard,addResult,rankedEntries} from './progress.js?v=4.0.0-release';
 
 import {FOOD_TYPES,isFood} from './catalog.js?v=4.0.0-release';
