@@ -3,7 +3,7 @@
 import {listener,reflections} from './acoustics.js?v=4.0.0-release';
 import {ROUTE_SPEED} from './course.js?v=4.0.0-release';
 import {CALDERAS,scenicEruptions} from './thermal.js?v=4.0.0-release';
-import {ROUTE_VENTS,VENT_ONSET} from './endless.js?v=4.0.0-release';
+import {ROUTE_VENTS,VENT_ONSET} from './endless.js?v=4.0.0-escape';
 
 const {sin,cos,PI,pow,exp,tanh,max,min}=Math,tau=PI*2;
 const clamp=x=>min(1,max(0,x));
@@ -163,7 +163,7 @@ export function voice(ctx,name){
 
 // Score is public so the projection room, offline render and game all hit
 // the same marks. No interval loop is allowed to advance a paused cut.
-export function sectionScore(stage,soft=false,side=0,seed=0){
+export function sectionScore(stage,soft=false,side=0,seed=0,ocean=false){
   const events=[];
   const fx=(at,name,gain,x=0,to=x,distance=0,rate=1,clear=false)=>{
     const event={at,name,gain,x,to,distance,rate,music:false,clear};
@@ -299,7 +299,28 @@ export function sectionScore(stage,soft=false,side=0,seed=0){
     if(!soft)signal(54.32,'answer',.181,-.29,.5,.71);
     else memory(54.32,-11,.069,.5);
   }
-  if(stage===9){
+  if(stage===9&&ocean){
+    // The unanswered D–F#–A signal finally resolves. Keep the vent cues
+    // above, but leave the animal, countdown and blackout behind.
+    fx(0,'wave',.157,-.79,.88,.17,1.37);
+    memory(.21,0,.093,.41);
+    note(1.42,'knell',12,.067,.58,-.23);
+    for(const [i,root] of [0,-5,-3,-7,-5,0,-7,-3,-5,-7,-5,0,-3,-5,-7].entries()){
+      const at=5*i,pan=.51*sin(i*2.13);
+      note(at,'string',root,.113,pan,-pan);
+      note(at+.24,'alto',root+7,.091,-pan,pan);
+      note(at+.1,'drum',root+5,.114,-pan);
+      if(i%3!==2)note(at+2.59,'drum',root+9,.093,pan);
+      if(i%4===1)note(at+.83,'whistle',root,.044,-pan,pan);
+      if(i%3===0&&i>0)memory(at+.63,root,.059,.625);
+      else if(i>0)for(const j of [0,2,3,6]){
+        note(at+.625*j,'stab',root+(j===3?12:j===6?7:0),.06+.017*sin(i),j%2?-.35:.35);
+      }
+    }
+    fx(23.8,'wave',.107,.63,-.41,.28,1.16);
+    fx(42.3,'wave',.126,-.73,.31,.29,.97);
+    fx(73.29,'wave',.118,.81,-.61,.21,1.57);
+  }else if(stage===9){
     // One passing body, moving continuously from right to left. The initial
     // ostinato grows denser without increasing the master bus gain.
     const roots=[-7,-7,-6,-7,-10,-11,-7,-8,-10,-8,-7,-11,-8,-9,-10,-6];
@@ -483,19 +504,19 @@ export function createSoundscape(ctx,destination){
     fragment='';last=-1;cursor=0;place=null;lastSample=-1;
     lastMusic=lastCue=lastBand=lastClear=-1;
   };
-  function start(stage,soft,side,key,seed){
+  function start(stage,soft,side,key,seed,ocean){
     close();fragment=key;
-    events=sectionScore(stage,soft,side,seed);
+    events=sectionScore(stage,soft,side,seed,ocean);
     pantry=space(ctx,mix,stage);band=space(ctx,mix,stage);
   }
-  function gains(stage,t,soft,volume){
+  function gains(stage,t,soft,volume,ocean){
     const hard=stage===10&&!soft;
     const fade=(a,b)=>1-smooth((t-a)/(b-a));
     const hush=stage===7?fade(49.5,53):stage===8?fade(56,58.6):
-      stage===9?fade(68.66,69.84):stage===10&&soft?fade(3.65,4.71):
+      stage===9&&!ocean?fade(68.66,69.84):stage===10&&soft?fade(3.65,4.71):
       stage>=12?stage===15?fade(3.15,5.17):fade(2.79,3.54):1;
     const rest=hard&&(t>=1.926&&t<2.15||t>=2.75);
-    const pressure=place?.fin?.strength??0;
+    const pressure=ocean?0:place?.fin?.strength??0;
     const music=volume*(soft?.86:1)*(1-pressure*(soft?.06:stage===9?.21:.16))*([1,1,1,1,1,1,.89,1.27,1.275,1.32,soft?1.16:.92,0,1.23,1.21,1.29,1.24][stage]||1);
     const level=rest?0:hush;
     const now=ctx.currentTime;
@@ -530,16 +551,16 @@ export function createSoundscape(ctx,destination){
     const on=soft?.76:1;
     if(lastClear!==on){direct.gain.value=on;lastClear=on;}
   }
-  function update({stage,time:t,soft=false,volume=.65,side=0,seed=0,musicOnly=false,world=null,player=null}){
+  function update({stage,time:t,soft=false,volume=.65,side=0,seed=0,musicOnly=false,world=null,player=null,ocean=false}){
     if(stage<4||stage===11||stage>15){close();return;}
-    const key=stage+'/'+soft+'/'+side+'/'+(stage===6?seed:0);
-    if(key!==fragment||t<last-.01||t-last>.4)start(stage,soft,side,key,seed);
+    const key=stage+'/'+soft+'/'+side+'/'+(stage===6?seed:0)+'/'+ocean;
+    if(key!==fragment||t<last-.01||t-last>.4)start(stage,soft,side,key,seed,ocean);
     if(stage<10&&(lastSample<0||t-lastSample>=.074)){
       place=listener(stage,t,world,player);lastSample=t;
       pantry.place(place.room);band.place(place.room);
       for(const source of sourceSet)source.follow?.(place);
     }
-    gains(stage,t,soft,volume);
+    gains(stage,t,soft,volume,ocean);
     // No wall-clock timeouts. A seek/visibility change restores each current
     // voice at its sample offset. Look ahead by only three video frames.
     while(cursor<events.length&&events[cursor].at<=t+.051){
@@ -549,7 +570,7 @@ export function createSoundscape(ctx,destination){
       const when=ctx.currentTime+max(0,event.at-t);
       if(offset>(lengths[event.name]/event.rate))continue;
       const output=event.clear?direct:event.music?band.input:pantry.input;
-      const stop=stage===10&&!soft&&!event.clear?(event.at<2?1.926:2.75):stage===9&&!event.clear?69.84:Infinity;
+      const stop=stage===10&&!soft&&!event.clear?(event.at<2?1.926:2.75):stage===9&&!ocean&&!event.clear?69.84:Infinity;
       const source=play(ctx,output,event,when,offset,stop-event.at-offset,place);
       if(source){
         sourceSet.add(source);

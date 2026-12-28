@@ -9,7 +9,7 @@
   <meta name="application-name" content="Blue Planet 4.0">
 <title>海龟的一口选择 · Turtle’s Choice</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%230c5861'/%3E%3Cellipse cx='32' cy='33' rx='16' ry='19' fill='%23ddf5a8'/%3E%3Ccircle cx='32' cy='10' r='7' fill='%23ddf5a8'/%3E%3Cpath d='M18 22 7 16 10 33M46 22 57 16 54 33M21 46 12 55 25 50M43 46 52 55 39 50' fill='%23ddf5a8'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=4.0.0-release">
+  <link rel="stylesheet" href="style.css?v=4.0.0-escape">
 </head>
 <body>
 <button type="button" id="showreel" hidden>
@@ -43,7 +43,7 @@
             <button id="standard-btn" type="button" aria-pressed="true" data-i18n="standard"></button>
             <button id="endless-btn" type="button" aria-pressed="false"><b aria-hidden="true">∞</b> <span data-i18n="endless"></span></button>
           </div>
-          <div id="dive-warning" hidden><span id="giant-note" data-i18n="giantNote"></span></div>
+          <div id="dive-warning" hidden><span id="giant-note" data-i18n="giantNote"></span><div id="ocean-actions"><button type="button" id="passport-btn"></button><button type="button" id="ocean-board-btn"></button></div></div>
         </div>
         <div class="view-picker" role="group" aria-labelledby="view-label">
           <span id="view-label" data-i18n="viewLabel">视角</span>
@@ -71,6 +71,19 @@
       <div id="stage-card" class="stage-card" role="status" hidden><span id="stage-card-number"></span><strong id="stage-card-title"></strong><p id="stage-card-desc"></p></div><div id="meal-feedback" class="meal-feedback" role="status" hidden></div><div id="milestone" class="milestone" role="status" hidden></div><div id="encounter-cue" class="encounter-cue"></div><div class="journey-track" role="group" aria-label="潜游路线" data-i18n-aria="journey"><span id="journey-0"></span><span id="journey-1"></span><span id="journey-2"></span></div><div id="difficulty-badge" class="difficulty-badge"></div><div id="bite-prompt" class="bite-prompt" hidden><span class="absorb-icon">≈</span><span id="bite-label" data-i18n="bitePrompt">正在靠近 · 移开仍可躲避</span></div>
       <div id="tutorial-card" class="tutorial-card" hidden><span class="tutorial-step" id="tutorial-step"></span><h2 id="tutorial-title"></h2><p id="tutorial-text"></p><div id="tutorial-key" class="tutorial-key"></div><button id="tutorial-next" class="primary-button compact"><span data-i18n="next">继续</span><span>→</span></button><button id="tutorial-skip" class="text-button" data-i18n="skipTutorial">跳过教学</button></div>
       <div class="game-bottom"><div class="keyboard-hint"><span class="tiny-key">W A S D</span><span data-i18n="moveHint">移动</span><span class="tiny-key auto-key">AUTO</span><span data-i18n="eatHint">靠近自动吸附</span><span class="tiny-key">ESC</span><span data-i18n="pause">暂停</span></div><span id="speed-note" class="speed-note"></span></div>
+      <aside id="escape-ui" hidden>
+        <div id="escape-dial">
+          <div id="escape-sights"></div>
+          <div id="escape-pulse"></div>
+          <strong id="escape-glyph"></strong>
+        </div>
+        <div id="escape-calls">
+          <div id="escape-pips" aria-hidden="true"></div>
+          <strong id="escape-title"></strong>
+          <div id="escape-help"></div>
+        </div>
+        <button type="button" id="escape-burst" hidden></button>
+      </aside>
       <aside id="snare" hidden>
         <div id="net-fibres" aria-hidden="true"></div>
         <div class="net-box">
@@ -103,7 +116,7 @@
           <div class="result-symbol" id="result-symbol">✦</div><div class="eyebrow" id="result-eyebrow"></div><h2 id="result-title" tabindex="-1"></h2><p id="result-subtitle"></p>
           <div class="result-stats"><div><strong id="result-score">0</strong><span data-i18n="totalScore">总得分</span></div><div><strong id="result-food">0</strong><span data-i18n="realFood">吃到水母</span></div><div><strong id="result-plastic">0</strong><span data-i18n="plasticEaten">误食垃圾</span></div></div>
           <p id="result-difficulty" class="result-difficulty"></p><div class="result-streak"><span><span data-i18n="bestStreak">最佳连续</span> <strong id="result-streak">0</strong></span><span><span id="bonus-caption" data-i18n="bonusPoints">连击奖励</span> <strong id="result-bonus">+0</strong></span></div>
-          <button class="rank-link" id="result-rank"></button>
+          <button class="rank-link" id="result-rank"></button><div id="ocean-rank" role="status" hidden></div>
           <div class="next-challenge"><span class="eyebrow" data-i18n="nextChallenge">下一次潜游</span><strong id="challenge-title"></strong><p id="challenge-tip"></p></div>
           <div class="eco-card"><div class="eco-symbol">≈</div><div><strong data-i18n="ecoTitle">海洋里的选择，本不该这么难。</strong><p data-i18n="ecoBody"></p><a href="https://www.fisheries.noaa.gov/species/leatherback-turtle" target="_blank" rel="noopener noreferrer" data-i18n="source">了解更多 · NOAA Fisheries ↗</a></div></div>
           <p class="mechanic-note" data-i18n="mechanicNote"></p>
@@ -132,6 +145,6 @@
     <section id="error-screen" class="modal-backdrop" hidden><div class="modal"><h2 data-i18n="errorTitle">暂时无法进入海洋</h2><p data-i18n="errorBody">这个浏览器未能启动3D画面。请在支持 WebGL 2 的 Chrome、Edge 或 Firefox 中开启硬件加速后重试。</p><button class="primary-button" id="reload-btn" data-i18n="reload">重新加载</button></div></section>
   </main>
   <div id="toast" class="toast" role="status"></div>
-  <script type="module" src="game.js?v=4.0.0-lobby"></script>
+  <script type="module" src="game.js?v=4.0.0-escape"></script>
 </body>
 </html>

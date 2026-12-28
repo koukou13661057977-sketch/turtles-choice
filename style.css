@@ -917,3 +917,87 @@ body:not(.abyss-end) #result-layout .result-main>:is(.eco-card,.mechanic-note){o
 }
 
 .field-tabs button:not([aria-pressed=true]){background:transparent;border:none}.field-tabs button:not([aria-pressed=true]):hover{background:#28606a}
+/* Final encounter. Keep the mouth visible through the sight, with room for
+   both the stick and the right thumb in narrow landscape viewports. */
+#ocean-actions{display:flex;align-items:center;gap:7px;margin-left:auto}
+#ocean-actions button{font-weight:600;line-height:1.2;font-family:inherit;font-size:12px;letter-spacing:.035em;color:#d4fffa;border:1px solid #9de7dc5c;background:#062b3eab;border-radius:16px;padding:7px 12px;cursor:pointer;min-height:30px}
+#ocean-actions button:hover,#ocean-actions button:focus-visible{background:#154d5d;border-color:#9de7dc}
+#ocean-actions #ocean-board-btn{color:#ffe2ac;border-color:#f8d29261}
+#ocean-rank{margin:4px 0 9px;font-size:13px;line-height:1.4;color:#a4e4e5}
+.abyss-end #result-layout #result-subtitle{font:400 15px/1.65 var(--sans,sans-serif);letter-spacing:.04em;max-width:39ch;margin:13px auto;color:#a8d7df}
+#escape-ui{position:absolute;inset:0;pointer-events:none;z-index:7;--teal:#89f5ef;--gold:#ffe7a6;--ring:clamp(76px,15vmin,146px);color:var(--teal);text-align:center;isolation:isolate}
+#escape-ui:before{content:"";position:absolute;inset:0;box-shadow:inset 0 0 17vmin #0008;z-index:-1}
+#escape-dial{position:absolute;left:50%;top:46%;width:var(--ring);height:var(--ring);transform:translate(-50%,-50%);border-radius:100%;background:radial-gradient(#001c2dd1,#002c4161);box-shadow:0 0 0 1px #95e9fb70,inset 0 0 30px #6dbfc355,0 0 18px #001727b0}
+#escape-sights,#escape-pulse{position:absolute;inset:0;border-radius:50%}
+#escape-sights{mask:radial-gradient(closest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px));-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px))}
+#escape-pulse{display:none;border:3px solid #ffcb75;box-shadow:0 0 14px #ffc0789e,inset 0 0 14px #ffc0787f}
+#escape-ui[data-phase=burst] #escape-pulse{display:block}
+#escape-glyph{display:grid;place-items:center;width:100%;height:100%;font:bold calc(.63 * var(--ring))/1 Arial,sans-serif;text-shadow:0 0 18px currentColor}
+#escape-calls{position:absolute;top:calc(46% + var(--ring) * .65);left:50%;transform:translateX(-50%);width:min(86vw,400px);background:radial-gradient(ellipse at center,#021729de 6%,#03162a91 46%,transparent 72%);padding:12px 6px;text-shadow:0 2px 4px #000,0 0 12px #001824}
+#escape-title{font:600 clamp(18px,3.3vmin,32px)/1.32 var(--serif,serif);letter-spacing:.08em;color:#edffff}
+#escape-pips{font:600 clamp(14px,2vmin,20px)/1.6 sans-serif;letter-spacing:.45em;padding-left:.45em}
+#escape-help{color:var(--gold);font:500 clamp(13px,2.1vmin,18px)/1.5 var(--sans,sans-serif);margin-top:4px}
+#escape-ui:is([data-phase=ready],[data-phase=link]) #escape-calls{top:46%;transform:translate(-50%,-50%);padding:24px 12px}
+#escape-burst{position:absolute;right:max(env(safe-area-inset-right),7%);bottom:max(env(safe-area-inset-bottom),12%);width:clamp(94px,18vmin,140px);aspect-ratio:1;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid currentColor;background:#041f37cc;color:#c7faf4;box-shadow:inset 0 0 22px #9cebed3d,0 0 0 6px #447b9388;font:700 clamp(18px,3vmin,30px) var(--sans,sans-serif);cursor:pointer}
+#escape-ui.caught{color:var(--gold)}
+#escape-ui.caught #escape-burst{background:var(--gold);color:#053040;box-shadow:0 0 28px #ffce78}
+#escape-ui.caught #escape-dial{box-shadow:0 0 34px #ffd77d99,inset 0 0 36px #ffc65470}
+.escaping.quiet-water.underwater:not(.hushed) #game-ui #touch-move{opacity:1;transition:none}
+.escaping #game-ui>:is(.game-bottom,.game-top,.streak-display,.encounter-cue,.notice,.meal-feedback,.milestone,.stage-card){visibility:hidden}
+#escape-ui[data-phase=pass] #escape-calls{top:27%}
+@media(max-height:530px){
+ #escape-ui{--ring:clamp(68px,20vh,95px)}
+ #escape-calls{padding-block:5px;width:43vw}
+ #escape-help{margin-top:1px}
+ #ocean-actions button{padding:4px 10px;min-height:26px}
+ #home #dive-warning{padding-top:2px}
+}
+@media(max-width:520px) and (orientation:portrait){
+ #escape-ui{--ring:clamp(75px,24vw,104px)}
+ #escape-dial{top:37%}
+ #escape-calls{top:calc(37% + var(--ring) * .74)}
+ #escape-burst{bottom:max(53px,10%)}
+}
+
+/* Native modal keeps the keyboard in the account and ranking controls. */
+.dive-passport {
+  width:min(520px,94vw);max-width:none;max-height:90vh;max-height:90dvh;
+  padding:clamp(15px,4vw,28px);border:1px solid #9dccbf66;border-radius:17px;
+  background:linear-gradient(135deg,#194953,#102f40 85%);color:#eff5e9;
+  box-shadow:0 24px 90px #001925a8;overflow:auto;overscroll-behavior:contain;
+  font:inherit;font-variant-numeric:tabular-nums;text-align:left;
+}
+.dive-passport::backdrop{background:#041c29bd;backdrop-filter:blur(5px)}
+.dive-passport header,.dive-passport .pass-actions,.dive-passport form,.dive-passport .pass-stats{
+  display:flex;gap:10px;align-items:center;justify-content:space-between;
+}
+.dive-passport header{position:static;padding:0 0 14px;border-bottom:1px solid #b4e8ce30}
+.dive-passport h2{margin:0;font:400 clamp(21px,5vw,28px)/1.25 var(--serif);color:#fbe5ae}
+.dive-passport button,.dive-passport input,.dive-passport textarea{
+  min-width:0;min-height:42px;padding:9px 12px;border:1px solid #b1dec452;
+  color:inherit;background:#184656;border-radius:9px;font:inherit;
+}
+.dive-passport header button{font-size:23px;line-height:1;padding:0;width:40px;min-height:40px;border-radius:50%}
+.dive-passport .pass-main{color:#183e49;background:#f3dfaf;font-weight:600}
+.dive-passport button:hover{border-color:#ffe7b5;filter:brightness(1.09)}
+.dive-passport .pass-body{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:16px}
+.dive-passport .pass-actions button{flex:1 0 auto}
+.dive-passport .pass-actions p+button{flex-grow:0}
+.dive-passport p{font-size:14px;color:#cfdfd9;margin:0;line-height:1.6;overflow-wrap:anywhere}
+.dive-passport .pass-note:not(:empty){margin-top:14px;color:#f9dc96}
+.dive-passport input,.dive-passport textarea{flex:1;background:#0c2936;user-select:text;font-size:16px}
+.dive-passport input::placeholder{font-size:13px;color:#b7cec9}
+.dive-passport textarea{width:100%;height:6em;resize:none;font:16px/1.45 monospace;overflow-wrap:anywhere;word-break:break-all}
+.dive-passport .pass-stats{flex-wrap:wrap;font-size:16px;color:#bbead5;padding:8px 0}
+.dive-passport table{width:100%;border-collapse:collapse;font-size:clamp(11px,2.9vw,14px);line-height:1.4}
+.dive-passport th,.dive-passport td{padding:10px 4px;border-bottom:1px solid #cceddb26;text-align:left;overflow-wrap:anywhere}
+.dive-passport th{color:#b8d4ca;font-weight:500}
+.dive-passport td:first-child,.dive-passport td:nth-child(3){font-weight:650}
+.dive-passport tr:nth-child(-n+3) td:first-child{color:#ffde92}
+.dive-passport .pass-me{background:#80cdc125;color:#bff5d5}
+@media(max-width:420px){
+  .dive-passport button{padding-inline:10px;font-size:13px}
+  .dive-passport p{font-size:13px}
+  .dive-passport td:last-child{width:31%}
+  .dive-passport textarea{height:7.5em}
+}

@@ -2,7 +2,10 @@ import {FOOD_TYPES, TRASH_TYPES, isFood} from './catalog.js?v=4.0.0-release';
 import {advanceTargets, applyMeal, difficultyConfig, MOUTH_Z, stageSpeed, tide} from './rules.js?v=4.0.0-release';
 import {planEncounter} from './encounters.js?v=4.0.0-release';
 
-// One uninterrupted traverse. Only active play advances the route clock.
+// Only active play advances elapsed. time is local to a section (or a
+// 75-second ocean lap), and stageStart is its origin on the elapsed clock.
+// lap counts completed stage-10 crossings. ocean distinguishes a successful
+// escape (lap 1+) from the original ending (finished, lap 1).
 export const DIVE_DURATIONS = Object.freeze([30,45,45,40,40,40,40,55,60,75]);
 export const ABYSS_SECONDS=5.5;
 const RATIOS=[1,1,1,1.04,1.09,1.14,1.19,1.24,1.29,1.34];
@@ -13,11 +16,14 @@ const STRIDE=Object.freeze({easy:1.96,normal:1.74,hard:1.57});
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
 export function beginEndless(s,seed=Math.floor(Math.random()*4294967296)){
   Object.assign(s,{
-    endless:true,seed:seed>>>0,stage:0,elapsed:0,time:0,stageStart:0,lap:0,flow:STILL,
+    endless:true,seed:seed>>>0,stage:0,elapsed:0,time:0,stageStart:0,lap:0,ocean:false,flow:STILL,
     snag:null,netsFreed:0,netsLost:0,misses:0,missedTotal:0,recovery:0,netHit:-1,ventHit:-1,injuries:0,shield:0,
     stageBonus:0,plasticAtEntry:s.plastic
   });
 }
+// Keep world speed, warning times and target flight constant. Tighten the
+// spacing and strengthen wakes gradually, with a ceiling after ten laps.
+function pressure(s){return s.ocean?Math.min(10,s.lap):0;}
 function cruiseSpeed(s){return stageSpeed(s.stage,s.difficulty)*RATIOS[s.stage];}
 export function endlessSpeed(s){return cruiseSpeed(s)*(s.slow>0?.48:1);}
 function draw(s,n){
@@ -80,7 +86,7 @@ export function hazard(s,time){
   const vent=ventAt(s,time);
   if(vent&&(vent.active||vent.warning))return {...STILL,kind:'vent',vent,warning:vent.warning,
     dx:vent.low?0:-Math.sign(vent.x),dy:vent.low?1:0};
-  const force=s.difficulty==='easy'?.78:s.difficulty==='hard'?1.1:1;
+  const force=(s.difficulty==='easy'?.78:s.difficulty==='hard'?1.1:1)*(1+.015*pressure(s));
   if(stage===3&&time>=3&&time<38){
     const ix=Math.floor((time-3)/7),t=time-3-ix*7-1.6;
     const sign=(draw(s,127)+ix)%2?1:-1;
@@ -141,16 +147,26 @@ export function tickEndless(s,dt,player){
   }
   return s.time>=duration;
 }
-export function nextStage(s){
+// Pass true only for a successful escape at the first stage-10 boundary.
+// A zero award can also mean a completed lap with plastic collected.
+export function nextStage(s,escaped=false){
   if(!s.endless||s.status!=='running'||s.snag||s.time<DIVE_DURATIONS[s.stage])return 0;
   const last=s.stage===LAST;
-  const award=(s.plastic===s.plasticAtEntry?20:0)+(last?30:0);
+  const award=(s.plastic===s.plasticAtEntry?20:0)+(last&&!s.ocean?30:0);
   s.stageBonus+=award;s.score+=award;s.bonus+=award;
   s.flow=STILL;s.netHit=s.ventHit=-1;s.plasticAtEntry=s.plastic;
   if(last){
-    // Persist the finish flag before showing the skippable cinematic.
-    s.lap=1;s.status='finished';s.outcome='abyss';
-  }else{s.stage++;s.time=0;s.stageStart=s.elapsed;}
+    s.lap++;
+    if(!s.ocean&&escaped!==true){
+      s.status='finished';s.outcome='abyss';
+      return award;
+    }
+    s.ocean=true;
+    // A new deterministic seed drives the food lanes, moving net and vent
+    // together. Keep stage fixed so the same geography and colliders apply.
+    s.seed=(s.seed+0x9e3779b9)>>>0;
+  }else s.stage++;
+  s.time=0;s.stageStart=s.elapsed;
   return award;
 }
 export function returnDive(s){
@@ -226,12 +242,13 @@ function formation(s,i){
     if(i===8||s.difficulty==='hard'&&i===16)return 'slot';
   }
   const sequence=FORMS[s.difficulty];
-  const key=sequence[(i+3*(s.stage-4))%sequence.length];
+  const offset=s.ocean?s.lap%sequence.length:0;
+  const key=sequence[(i+3*(s.stage-4)+offset)%sequence.length];
   if((key==='six'||key==='cross')&&s.stage<5)return key==='six'?'split':'step';
   return key;
 }
 function route(s,wave,flight){
-  const beat=BEATS[s.stage-3]*difficultyConfig(s.difficulty).spawnIntervalScale;
+  const beat=BEATS[s.stage-3]*difficultyConfig(s.difficulty).spawnIntervalScale*(1-.008*pressure(s));
   let prevX=0,prevY=.05,spawn=3,delay=beat,lastWake=false,plan;
   for(let i=0;i<=wave;i++){
     const roll=draw(s,i),arrival=spawn+flight+.64;
@@ -246,7 +263,7 @@ function route(s,wave,flight){
       if(v&&Math.abs(v.delta)<.52){if(v.low)high=true;else side=Math.sign(v.x);}
     }
     // Keep the crossing legible. The player can still swim and eat here.
-    const watch=s.stage===LAST&&arrival>=22&&arrival<46;
+    const watch=s.stage===LAST&&!s.ocean&&arrival>=22&&arrival<46;
     let form=watch||lastWake&&!wake?'rest':formation(s,i);
     lastWake=wake;
     // A chain is a single opportunity for miss counting and four for scoring.
@@ -293,7 +310,7 @@ export function planDive(s,wave){
   const stage=s.stage,speed=cruiseSpeed(s),shallow=stage<3;
   const z=shallow?-38:WAVE_Z,flight=(MOUTH_Z-3.75-z)/speed;
   const reserve=flight+3.75/(1.9+speed*.12)+.63+Math.min(flight,s.slow)*.52;
-  if(s.time+reserve>(stage===LAST?70:DIVE_DURATIONS[stage]))return null;
+  if(s.time+reserve>(stage===LAST&&!s.ocean?70:DIVE_DURATIONS[stage]))return null;
   if(shallow)return planEncounter({stage,wave,difficulty:s.difficulty});
   const {x,y,delay,form,side,high,stride}=route(s,wave,flight);
   if(stride&&s.time+reserve+3*stride>DIVE_DURATIONS[stage])return null;

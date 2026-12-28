@@ -1,13 +1,13 @@
 import {FIELD_LIFE,fieldText} from './field-guide.js?v=4.0.0-release';
-import {createSoundscape} from './soundscape.js?v=4.0.0-release';
-import {tugNet,ventSide,beginEndless,tickEndless,collectDive,nextStage,endlessSpeed,planDive,returnDive,DIVE_DURATIONS,ABYSS_SECONDS} from './endless.js?v=4.0.0-release';
+import {createSoundscape} from './soundscape.js?v=4.0.0-escape';
+import {tugNet,ventSide,beginEndless,tickEndless,collectDive,nextStage,endlessSpeed,planDive,returnDive,DIVE_DURATIONS,ABYSS_SECONDS} from './endless.js?v=4.0.0-escape';
 import {depthAt,diveDepth} from './descent.js?v=4.0.0-release';
-import {DIVE_KEY} from './progress.js?v=4.0.0-release';
-import {OceanWorld} from './world.js?v=4.0.0-release';
+import {DIVE_KEY} from './progress.js?v=4.0.0-escape';
+import {OceanWorld} from './world.js?v=4.0.0-escape';
 import {DURATION,DIFFICULTIES,difficultyConfig,TRASH_TYPES,newRound,startRound,tickRound,collectNearby,advanceTargets,stageSpeed,reviewType,tide,steer,slowDuration} from './rules.js?v=4.0.0-release';
 import {OceanMusic} from './music.js?v=4.0.0-release';
-import {STRINGS} from './i18n.js?v=4.0.0-lobby';
-import {BOARD_KEY,BOOTH_RETURN_SECONDS,localDay,readBoard,addResult,rankedEntries} from './progress.js?v=4.0.0-release';
+import {STRINGS} from './i18n.js?v=4.0.0-escape';
+import {BOARD_KEY,BOOTH_RETURN_SECONDS,localDay,readBoard,addResult,rankedEntries} from './progress.js?v=4.0.0-escape';
 
 import {FOOD_TYPES,isFood} from './catalog.js?v=4.0.0-release';
 
@@ -16,6 +16,9 @@ import {planEncounter} from './encounters.js?v=4.0.0-release';
 import {nextChallenge} from './debrief.js?v=4.0.0-release';
 import {createPerformanceMonitor} from './performance.js?v=4.0.0-release';
 import {VICTORY_SECONDS,VICTORY_REDUCED_SECONDS,SPECIAL_VICTORY_SECONDS} from './victory.js?v=4.0.0-release';
+
+import {startEscape,stepEscape,tryBurst,canBurst} from './escape.js?v=4.0.0-escape';
+import {createPassport} from './passport.js?v=4.0.0-escape';
 
 const CORAL_LIGHT_SCORE=450;
 const CORAL_REVEAL_SECONDS=8.25;
@@ -64,6 +67,7 @@ let victory=null;
 let audioContext,master,ambience,music,soundscape,ambientLevel=-1,lastMood='';
 let board=readBoard(saved(BOARD_KEY,'')),storageAvailable=true,resultId='',resultSaved=false;
 let guideType='jelly',guideVariant=0,reviewModel='jelly',guideRect=null,reviewRect=null,layoutDirty=true;
+const passport=createPassport({lang:()=>lang,booth:()=>booth});
 const hudCache={};
 function hudText(id,value){if(hudCache[id]!==value){$(id).textContent=value;hudCache[id]=value;}}
 function initAudio(){
@@ -85,13 +89,14 @@ function initAudio(){
 function audioLevel(){const muted=reelStart!==null||document.hidden||['paused','guide','board','error'].includes(mode);if(master)master.gain.setTargetAtTime(soundEnabled&&!muted?.32:0,audioContext.currentTime,.15);music?.setState({enabled:musicEnabled&&soundEnabled,paused:muted,volume:musicVolume,finale:mode==='victory'&&victory?.special&&!victory?.reduced});}
 function scoreFrame(){
   if(!soundscape)return;
-  const film=mode==='victory'&&victory?.abyss;
+  const shot=mode==='playing'?chase:mode==='victory'?victory:null;
+  const film=shot?.abyss;
   const dive=round.endless&&mode==='playing'&&!round.snag;
   const held=round.endless&&(round.snag||['paused','board','guide'].includes(mode));
   const stage=film?10:dive||held?round.stage:mode==='results'&&round.outcome==='abyss'?11:0;
-  const t=film?victory.elapsed:round.time||0;
+  const t=film?shot.elapsed:round.time||0;
   music.setDepth(stage,t);
-  const silent=film||stage===11||stage===9&&t>=69.9||stage===8&&t>58.64;
+  const silent=film||stage===11||stage===9&&!round.ocean&&t>=69.9||stage===8&&t>58.64;
   const level=silent?0:stage>=7?.018:stage>=4?.026:.045;
   if(ambientLevel!==level){
     ambientLevel=level;
@@ -101,7 +106,7 @@ function scoreFrame(){
     soundscape.close();return;
   }
   soundscape.update({stage:cut?cut.from+7:stage,time:cut?cut.p*cut.duration:t,
-    soft:film?victory.soft:prefersReducedMotion(),
+    ocean:!!round.ocean,soft:film?shot.soft:prefersReducedMotion(),
     world,player,volume:musicEnabled?musicVolume:0,seed:round.seed,side:stage===6||stage===9?ventSide(round):0});
 }
 function tone(f,duration=.17,delay=0,end=f,level=.19){if(!audioContext||!soundEnabled)return;const at=audioContext.currentTime+delay,o=audioContext.createOscillator(),g=audioContext.createGain();o.type='sine';o.frequency.setValueAtTime(f,at);o.frequency.exponentialRampToValueAtTime(Math.max(20,end),at+duration);g.gain.setValueAtTime(.001,at);g.gain.exponentialRampToValueAtTime(level,at+.015);g.gain.exponentialRampToValueAtTime(.001,at+duration);o.connect(g);g.connect(master);o.start(at);o.stop(at+duration+.02);o.onended=()=>{o.disconnect();g.disconnect();};}
@@ -132,6 +137,7 @@ function syncGentle(){
   const reduced=prefersReducedMotion();
   // A motion change can arrive mid-shot. Finish that shot gently, even if
   // the OS preference is then switched back. Never relight the blackout.
+  if(reduced&&chase)chase.soft=true;
   if(reduced&&cut){cut.reduced=true;cut.duration=.85;}
   if(reduced&&victory?.abyss&&victory.elapsed<2.71){
     if(!victory.soft)soundscape?.close();
@@ -145,7 +151,7 @@ function chooseRoute(value){
   if(!value)clearField();
   $('standard-btn').setAttribute('aria-pressed',String(!value));
   $('endless-btn').setAttribute('aria-pressed',String(value));
-  $('dive-warning').hidden=!value;syncGentle();
+  $('dive-warning').hidden=!value;syncGentle();passport.refresh();
   $('intro-line').textContent=tr(value?'diveHint':'heroDesc');
 }
 function updateLanguage(){
@@ -198,6 +204,7 @@ function updateCoralReveal(){
   $('coral-reveal').hidden=!revealing;
 }
 function screens(){
+  escapeHUD();
   document.body.classList.toggle('underwater',mode==='playing'||mode==='countdown');
   if(mode!=='home'){$('tune').open=false;$('species-info').open=false;}
   $('home').hidden=mode!=='home';$('game-ui').hidden=!['playing','tutorial','countdown','paused'].includes(mode);$('pause-screen').hidden=mode!=='paused';$('results').hidden=mode!=='results';$('guide-screen').hidden=mode!=='guide';$('board-screen').hidden=mode!=='board';
@@ -211,7 +218,7 @@ function screens(){
   document.body.classList.toggle('coral-reduced',coral&&(victory?.reduced??prefersReducedMotion()));
   updateCoralReveal();
   const tut=mode==='tutorial'||mode==='paused'&&previousMode==='tutorial';$('tutorial-card').hidden=!tut;$('practice-label').hidden=!tut;$('countdown').hidden=mode!=='countdown';$('streak-display').hidden=tut||mode==='countdown';
-  $('surface-btn').hidden=!(round.endless&&mode==='paused'&&previousMode==='playing');
+  $('surface-btn').hidden=!(round.endless&&!chase&&!meeting&&mode==='paused'&&previousMode==='playing');
   updateViewControls();
   document.body.classList.toggle('playing',mode!=='home');document.body.classList.toggle('guide-open',mode==='guide');layoutDirty=true;renderElapsed=renderPhase=0;audioLevel();
 }
@@ -220,7 +227,7 @@ function screens(){
 function quietWater(){
   // The end camera belongs to the dive clock. Pausing or opening the
   // field guide must not rewind it to the shell and then jump back.
-  return !!round.endless&&round.stage===9&&round.time>=70&&
+  return !!round.endless&&!round.ocean&&round.stage===9&&round.time>=70&&
     (round.status==='running'||round.status==='paused')&&
     !world.targets.some(t=>!t.eaten&&!t.consumed&&t.z<=2.5);
 }
@@ -228,8 +235,8 @@ function diveHUD(){
   const {stage,lap,misses,time,flow}=round;netUI();
   const depth=depthAt(stage,lap);
   hudText('goal-count',String(round.jellies));
-  hudText('stage-num',String(stage+1).padStart(2,'0')+' / 10 · '+depth+' m');
-  hudText('stage-label',tr('stage'+stage));
+  hudText('stage-num',(round.ocean?'∞ '+String(lap).padStart(2,'0'):String(stage+1).padStart(2,'0')+' / 10')+' · '+depth+' m');
+  hudText('stage-label',tr(round.ocean?'deepFree':'stage'+stage));
   hudText('miss-meter','◆'.repeat(misses)+'◇'.repeat(4-misses));
   hudText('timer-value',clockText(Math.floor(round.elapsed+1e-6)));
   const progress=Math.floor(time*100/DIVE_DURATIONS[stage]);
@@ -274,9 +281,10 @@ function updateHUD(){
   hudText('score-value',String(round.score).padStart(3,'0'));
   $('miss-row').hidden=!round.endless;
   document.body.classList.toggle('deep-run',!!round.endless);
+  escapeHUD();
   const quiet=quietWater();
   document.body.classList.toggle('quiet-water',quiet);
-  document.body.classList.toggle('hushed',quiet&&round.time>=72.7);
+  document.body.classList.toggle('hushed',quiet&&!chase&&round.time>=72.7);
   if(!round.endless){
   document.body.classList.remove('open-ocean');document.body.classList.remove('dive-known');
   const left=Math.ceil(DURATION-round.elapsed);hudText('timer-value',`${String(Math.floor(left/60)).padStart(2,'0')}:${String(left%60).padStart(2,'0')}`);
@@ -300,7 +308,7 @@ function setCut(value){
   $('dive-veil').style.background=cut?.from===8?'#071529':cut?.from===5?'#123a50':'#0b354d';
   updateViewControls();
 }
-function reset(){clearField();setCut(null);hudCache.left=hudCache.progress=-1;victory=null;milestoneTime=0;$('milestone').hidden=true;encounterBeat='observe';round=newRound(selectedDifficulty,selectedTurtle);stageCardTime=0;mealFeedbackTime=0;$('stage-card').hidden=true;$('meal-feedback').hidden=true;player={x:0,y:0};vx=vy=0;keys.clear();world.guideEnabled=false;world.clearTargets();wave=0;trashCount=0;nextSpawn=0;noticeTime=0;noticeKey='';resultSaved=false;resultId='';lastMood='';$('notice').classList.remove('show');$('bite-prompt').hidden=true;$('hurt-flash').classList.remove('flash');$('streak-display').classList.remove('reward');lastInput=performance.now();}
+function reset(){chase=meeting=diveSession=lastDodge=synced=null;clearField();setCut(null);hudCache.left=hudCache.progress=-1;victory=null;milestoneTime=0;$('milestone').hidden=true;encounterBeat='observe';round=newRound(selectedDifficulty,selectedTurtle);stageCardTime=0;mealFeedbackTime=0;$('stage-card').hidden=true;$('meal-feedback').hidden=true;player={x:0,y:0};vx=vy=0;keys.clear();world.guideEnabled=false;world.clearTargets();wave=0;trashCount=0;nextSpawn=0;noticeTime=0;noticeKey='';resultSaved=false;resultId='';lastMood='';$('notice').classList.remove('show');$('bite-prompt').hidden=true;$('hurt-flash').classList.remove('flash');$('streak-display').classList.remove('reward');lastInput=performance.now();}
 function goHome(){if(!world)return;if(booth)chooseRoute(false);reset();mode='home';world.setMode('home');screens();$('home').scrollTop=0;updateHUD();$('start-btn').focus({preventScroll:true});}
 // A cold graphics driver can spend a second compiling the first play frame.
 // Discard that time only while the opening scene is warming up. Losing
@@ -319,7 +327,7 @@ function renderTutorial(){
   $('tutorial-next').disabled=!tutorialDone;$('tutorial-next').firstElementChild.textContent=tr(tutorialStep===2?'beginRound':'next');
 }
 function beginCountdown(){if(!world)return;initAudio();reset();last=performance.now();warmupLeft=.45;mode='countdown';world.setMode('play');countdownTime=3;lastCount=-1;screens();updateHUD();document.activeElement?.blur();}
-function beginPlay(){mode='playing';startRound(round);if(expedition)beginEndless(round);nextSpawn=2.5;wave=0;world.spawn('jelly',0,.05,-18,.87,0);world.spawn('bag',-3,1.1,-26,.85,0);screens();updateHUD();showStageCard();}
+function beginPlay(){mode='playing';startRound(round);if(expedition){beginEndless(round);diveSession=passport.start(round.difficulty,round.species);}nextSpawn=2.5;wave=0;world.spawn('jelly',0,.05,-18,.87,0);world.spawn('bag',-3,1.1,-26,.85,0);screens();updateHUD();showStageCard();}
 function pause(){if(!['playing','tutorial','countdown'].includes(mode))return;previousMode=mode;mode='paused';if(round.status==='running')round.status='paused';keys.clear();vx=vy=0;$('bite-prompt').hidden=true;screens();$('resume-btn').focus({preventScroll:true});}
 function resume(){if(mode!=='paused')return;mode=previousMode;if(mode==='playing')round.status='running';last=performance.now();keys.clear();screens();document.activeElement?.blur();}
 function currentBoard(){
@@ -331,13 +339,15 @@ function currentBoard(){
 function finish(){
   if(mode==='victory'||mode==='results')return;
   keys.clear();vx=vy=0;world.aim(null);$('bite-prompt').hidden=true;$('hurt-flash').classList.remove('flash');
+  const filmTime=chase?.elapsed??0;
+  chase=meeting=null;
   if(round.endless){setCut(null);world.clearTargets();}
   if(!resultSaved){resultId=globalThis.crypto?.randomUUID?.()??`${Date.now()}-${Math.random()}`;
     const updated=addResult(currentBoard(),round,resultId);
     if(round.endless)diveBoard=updated;else board=updated;
-    storageAvailable=save(round.endless?DIVE_KEY:BOARD_KEY,JSON.stringify(updated));resultSaved=true;}
+    storageAvailable=save(round.endless?DIVE_KEY:BOARD_KEY,JSON.stringify(updated));resultSaved=true;recordWorld();}
   if(round.outcome==='abyss'){
-    victory={elapsed:0,abyss:true,special:false,reduced:prefersReducedMotion(),soft:prefersReducedMotion()};
+    victory={elapsed:filmTime,abyss:true,special:false,reduced:prefersReducedMotion(),soft:prefersReducedMotion()};
     mode='victory';world.setMode('victory');screens();
     document.activeElement?.blur();
     return;
@@ -384,6 +394,7 @@ function advanceVictory(dt){
   }
 }
 function renderResults(){
+  worldRank();
   const p=round.outcome==='success'?'success':round.outcome==='hurt'?'hurt':'hungry';
   $('result-symbol').textContent=p==='success'?'✦':'≈';$('result-eyebrow').textContent=tr(earnedCoralLight()?'coralLight':`${p}Eye`);$('result-title').textContent=tr(`${p}Title`);$('result-subtitle').textContent=tr(`${p}Sub`,{n:difficultyConfig(round.difficulty).goal});
   $('result-difficulty').textContent=tr(`difficulty_${round.difficulty}`)+' · '+turtleConfig(round.species)[lang]+' · '+tr('roundGoal',{n:difficultyConfig(round.difficulty).goal});
@@ -391,7 +402,7 @@ function renderResults(){
   const rank=rankedEntries(currentBoard(),round.difficulty,round.species).findIndex(x=>x.id===resultId)+1;$('result-rank').textContent=rank?tr('yourRank',{n:rank})+' ↗':tr('outsideBoard')+' ↗';
   $('bonus-caption').textContent=tr(round.endless?'divePoints':'bonusPoints');
   if(round.endless){
-    const stageName=tr('stage'+round.stage);
+    const stageName=tr(round.ocean?'deepFree':'stage'+round.stage);
     $('result-eyebrow').textContent=tr('endless')+' · '+String(round.stage+1).padStart(2,'0')+' / 10';
     $('result-title').textContent=tr(round.outcome==='abyss'?'abyssTitle':round.outcome==='returned'?'returnTitle':'diveOver');
     $('result-subtitle').textContent=tr('diveEnd',{time:clockText(round.elapsed+1e-6),depth:depthAt(round.stage),n:round.missedTotal});
@@ -399,7 +410,9 @@ function renderResults(){
     const end=round.outcome==='abyss',netLost=round.outcome==='tangled',burn=round.outcome==='scalded';
     if(end){
       $('result-eyebrow').textContent=stageName;
-      $('result-subtitle').textContent=depthAt(round.stage)+' m';
+      $('result-subtitle').textContent=tr(lastDodge===null?'deepHint':lastDodge===5?'deepTiming':'deepLost',{n:lastDodge});
+    }else if(round.ocean){
+      $('result-eyebrow').textContent=tr('deepFree')+' · '+tr('deepLap',{n:round.lap});
     }
     $('challenge-title').textContent=end?tr('reachedEnd'):netLost?tr('netLost'):burn?tr('ventLost'):round.outcome==='missed'?tr('missedOut'):tr('stage'+Math.min(9,round.stage+1));
     $('challenge-tip').textContent=end?tr('finishBonus'):netLost?tr('netTip'):burn?tr('phaseHint6'):round.outcome==='missed'?tr('diveHint'):tr('phaseHint'+Math.min(9,round.stage+1));
@@ -455,6 +468,12 @@ function renderDifficulty(){
 }
 function updateStageText(){
   if(round.endless){
+    if(round.ocean){
+      $('stage-card-number').textContent='∞  /  '+tr('deepLap',{n:round.lap});
+      $('stage-card-title').textContent=tr('deepFree');
+      $('stage-card-desc').textContent=tr(round.lap===1?'deepSlip':'deepNext');
+      return;
+    }
     $('stage-card-number').textContent=tr('endless')+' · '+depthAt(round.stage,round.lap)+' m';
     $('stage-card-title').textContent=tr('stage'+round.stage);
     $('stage-card-desc').textContent=tr(round.stage?'phaseHint'+round.stage:'diveHint');
@@ -582,7 +601,7 @@ function renderBoard(){
   picker.value=boardSpecies;
   const entries=rankedEntries(b,boardDifficulty,boardSpecies);for(const id of Object.keys(DIFFICULTIES))$(`board-${id}`).setAttribute('aria-pressed',String(id===boardDifficulty));
   $('board-summary').textContent=tr('boardSummary',{difficulty:tr(`difficultyShort_${boardDifficulty}`),n:entries.length,best:entries[0]?.score??0});
-  entries.forEach((entry,index)=>{const row=document.createElement('tr');row.classList.toggle('current',entry.id===resultId);for(const value of [String(index+1).padStart(2,'0'),`${tr('explorer')} ${String(entry.number).padStart(3,'0')}`,entry.score,expedition?(entry.lap?'10 ✦':(entry.stage+1)+' / 10'):entry.streak]){const cell=document.createElement('td');cell.textContent=value;row.appendChild(cell);}$('board-body').appendChild(row);});
+  entries.forEach((entry,index)=>{const row=document.createElement('tr');row.classList.toggle('current',entry.id===resultId);for(const value of [String(index+1).padStart(2,'0'),`${tr('explorer')} ${String(entry.number).padStart(3,'0')}`,entry.score,expedition?(entry.ocean?'∞ '+entry.lap:entry.lap?'10 ✦':(entry.stage+1)+' / 10'):entry.streak]){const cell=document.createElement('td');cell.textContent=value;row.appendChild(cell);}$('board-body').appendChild(row);});
   $('board-empty').hidden=entries.length>0;$('board-storage-note').hidden=storageAvailable;
 }
 function closePanel(){
@@ -720,10 +739,12 @@ function bind(){
   $('standard-btn').onclick=()=>chooseRoute(false);
   $('endless-btn').onclick=()=>chooseRoute(true);
   bindStick();
+  $('escape-burst').onpointerdown=e=>{if(e.button===0){e.preventDefault();dash();}};
+  $('escape-burst').onclick=e=>{if(!e.detail)dash();};
   $('tug-net').onclick=e=>{e.currentTarget.blur();pullFree();};
   $('play-fullscreen').onclick=$('pause-fullscreen').onclick=e=>{fullscreen();e.currentTarget.blur();};
   for(const ev of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,screenOptions);
-  $('surface-btn').onclick=()=>{if(mode==='paused'&&returnDive(round))finish();};
+  $('surface-btn').onclick=()=>{if(mode==='paused'&&!meeting&&!chase&&returnDive(round))finish();};
   for(const id of TURTLE_IDS)$(`turtle-${id}`).onclick=()=>{if(mode!=='home')return;selectedTurtle=id;round.species=id;save('turtle-species',id);world?.setTurtle(id);renderTurtle();};
   for(const id of Object.keys(DIFFICULTIES)){$(`difficulty-${id}`).onclick=()=>{selectedDifficulty=id;save('turtle-difficulty',id);round=newRound(id,selectedTurtle);renderDifficulty();updateHUD();};$(`board-${id}`).onclick=()=>{boardDifficulty=id;renderBoard();};}
   $('start-btn').onclick=startTutorial;$('quick-btn').onclick=beginCountdown;
@@ -776,6 +797,7 @@ function bind(){
   $('quality-btn').onclick=()=>{highQuality=!highQuality;world?.quality(highQuality);performanceMonitor.reset();save('turtle-quality',highQuality?'high':'low');updateLanguage();showToast(highQuality?'qualityHigh':'qualityLow');document.activeElement?.blur();};
   $('fullscreen-btn').onclick=()=>{fullscreen();document.activeElement?.blur();};$('reload-btn').onclick=()=>location.reload();
   document.addEventListener('keydown',e=>{
+    if(passport.open)return;
     if(reelStart!==null){e.preventDefault();endReel();return;}
     lastInput=performance.now();
     if(e.code==='Escape'&&$('tune').open){$('tune').open=false;return;}
@@ -787,6 +809,11 @@ function bind(){
     if(e.code==='Escape'){e.preventDefault();if(['guide','board'].includes(mode))closePanel();else if(mode==='victory'&&!e.repeat)showResults();else if(mode==='paused')resume();else pause();return;}
     if(mode==='guide'&&document.activeElement===$('guide-viewport')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code)){e.preventDefault();world.rotateGuide(e.code==='ArrowLeft'?-12:e.code==='ArrowRight'?12:0,e.code==='ArrowUp'?-10:e.code==='ArrowDown'?10:0);return;}
     if((e.code==='KeyR'&&mode==='results')||(e.code==='Enter'&&['home','results'].includes(mode)&&!['BUTTON','A','INPUT'].includes(document.activeElement?.tagName))){e.preventDefault();if(!e.repeat)beginCountdown();return;}
+    if(mode==='playing'&&chase&&e.code==='Space'){
+      e.preventDefault();
+      if(!e.repeat&&!keys.has('Space')){keys.add('Space');dash();}
+      return;
+    }
     if(mode==='playing'&&round.snag&&e.code==='Space'){
       e.preventDefault();if(!e.repeat&&!keys.has('Space')){keys.add('Space');pullFree();}
       return;
@@ -819,7 +846,107 @@ function measure(id,clipId){
   if(clipId){const c=$(clipId).getBoundingClientRect();rect.clip={left:c.left,right:c.right,top:c.top,bottom:c.bottom};}return rect;
 }
 function updatePins(prefix,rect){if(!rect)return;world.guidePins(rect).forEach((p,i)=>{const el=$(`${prefix}-pin-${i+1}`);el.style.left=`${p.x}px`;el.style.top=`${p.y}px`;});}
+// Claim the encounter only at the last safe frame. Cloud responses are
+// tied to this run; a pause holds the shot and a restart discards it.
+const visitedHere=new Set();
+let diveSession=null,meeting=null,chase=null,lastDodge=null,synced=null;
+function encounterKey(){return 'turtle-abyss-v1:'+(diveSession?.number??(booth?'booth':'guest'));}
+function meetGiant(){
+  const id=encounterKey(),seen=visitedHere.has(id)||saved(id,'')==='1'||!!diveSession?.seen;
+  if(!diveSession){resolveGiant(seen);return;}
+  const job=meeting={answer:null,wait:0};
+  diveSession.meet().then(escape=>{job.answer=escape;},()=>{job.answer=seen;});
+}
+function resolveGiant(escape){
+  const id=encounterKey();visitedHere.add(id);save(id,'1');
+  meeting=null;
+  if(!escape){nextStage(round);finish();return;}
+  keys.clear();touchKeys.clear();centreStick();vx=vy=0;
+  world.clearTargets();world.aim(null);
+  chase=startEscape(round.seed,prefersReducedMotion());
+  stageCardTime=noticeTime=milestoneTime=mealFeedbackTime=0;
+  $('notice').classList.remove('show');
+  updateViewControls();updateHUD();
+}
+function steerInput(){
+  if(stick.id!==null)return [stick.x,stick.y];
+  const down=(letter,arrow)=>Number(keys.has(letter)||keys.has(arrow)||touchKeys.has(letter));
+  return [down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),down('KeyW','ArrowUp')-down('KeyS','ArrowDown')];
+}
+function dash(){
+  if(mode!=='playing'||chase?.phase!=='burst')return;
+  tryBurst(chase);
+  if(chase.phase==='pass'){
+    tone(96,.75,0,780,.21);tone(277,.65,.29,659,.12);
+  }
+}
+function foam(amount){
+  const veil=$('dive-veil');
+  veil.hidden=amount<=0;
+  if(!veil.hidden){
+    veil.style.background='radial-gradient(ellipse at 55% 44%,#97e7ed,#20728d 50%,#0c304b)';
+    veil.style.opacity=Math.min(1,amount);
+  }
+}
+function sailOn(){
+  const first=!round.ocean;
+  nextStage(round,first);
+  chase=null;setCut(null);world.clearTargets();wave=0;nextSpawn=3;
+  if(first){keys.clear();touchKeys.clear();centreStick();vx=vy=0;player={x:0,y:0,current:0};}
+  stageCardTime=noticeTime=milestoneTime=mealFeedbackTime=0;
+  $('notice').classList.remove('show');$('meal-feedback').hidden=true;
+  encounterBeat='rush';foam(1);showStageCard();updateHUD();
+  tone(247,.6,0,370,.08);tone(494,.52,.18,554,.06);
+}
+function swimEscape(dt){
+  const wasLocked=chase.locked,index=chase.index,phase=chase.phase;
+  stepEscape(chase,dt,...steerInput());
+  if(!wasLocked&&(chase.locked||chase.index!==index))tone(430+index*58,.17,0,870,.16);
+  if(chase.phase==='turn'&&(phase!=='turn'||index!==chase.index))tone(158,.09,0,242,.1);
+  if(chase.phase==='lost'){
+    lastDodge=chase.index;
+    nextStage(round);finish();return;
+  }
+  if(chase.phase==='pass')foam((chase.evade-.74)/.26);
+  if(chase.phase==='won')sailOn();
+}
+function escapeHUD(){
+  const ui=$('escape-ui'),link=meeting&&meeting.wait>.65;
+  const on=mode==='playing'&&!!(chase||link);
+  ui.hidden=!on;
+  document.body.classList.toggle('escaping',on);
+  if(!on)return;
+  const phase=chase?.phase??'link',turn=phase==='turn',burst=phase==='burst',hit=burst&&canBurst(chase);
+  ui.dataset.phase=phase;
+  ui.classList.toggle('caught',!!chase?.locked||hit);
+  $('escape-dial').hidden=!(turn||burst);
+  $('escape-burst').hidden=!burst;
+  $('escape-pips').hidden=!turn;
+  $('escape-pulse').style.transform='scale('+(burst?1+1.04*chase.ratio:1)+')';
+  $('escape-sights').style.background=turn?'conic-gradient(currentColor '+(360*chase.ratio)+'deg,transparent 0deg)':'currentColor';
+  hudText('escape-glyph',turn?chase.turns[chase.index][2]:hit?'✦':'•');
+  hudText('escape-title',tr(link?'deepLink':turn?'deepTurn':burst?hit?'deepNow':'deepWait':phase==='pass'?'deepSlip':'deepTurn'));
+  hudText('escape-help',link||phase==='pass'?'':turn?(chase.locked?'✓':tr('deepHold')):tr(burst?'deepSpace':'deepPrepare'));
+  hudText('escape-burst',tr(hit?'deepNow':'deepButton'));
+  if(turn){
+    const n=chase.index+Number(chase.locked);
+    hudText('escape-pips','◆'.repeat(n)+'◇'.repeat(5-n));
+  }
+}
+function worldRank(){
+  const rank=$('ocean-rank');
+  rank.hidden=!diveSession;
+  rank.textContent=!diveSession?'':synced===null?tr('deepPending'):synced?tr('deepWorld',synced):tr('deepLocal');
+}
+function recordWorld(){
+  if(!diveSession)return;
+  const owner=round;
+  const done=value=>{if(owner===round){synced=value;if(mode==='results')worldRank();}};
+  diveSession.finish(owner).then(done,()=>done(false));
+}
 function startDescent(){
+  if(round.ocean){sailOn();return;}
+  if(round.stage===9){meetGiant();return;}
   const from=round.stage,lap=round.lap,reduced=prefersReducedMotion();
   const award=nextStage(round);
   if(round.status==='finished'){finish();return;}
@@ -833,9 +960,16 @@ function startDescent(){
   updateHUD();
 }
 function updateSimulation(dt){
+    if(mode==='playing'&&meeting){
+      meeting.wait+=dt;
+      if(meeting.answer!==null)resolveGiant(meeting.answer);
+      return;
+    }
+    if(mode==='playing'&&chase){swimEscape(dt);return;}
     if(mode==='playing'&&!cut&&round.endless){
       const until=DIVE_DURATIONS[round.stage]-round.time;
-      if(round.stage!==9&&until<.29&&until>0&&!world.targets.some(t=>!t.eaten&&!t.consumed&&t.z<=2.5)){
+      if(round.ocean)foam(Math.max(1-until/.33,1-round.time/.45));
+      else if(round.stage!==9&&until<.29&&until>0&&!world.targets.some(t=>!t.eaten&&!t.consumed&&t.z<=2.5)){
         $('dive-veil').style.background=round.stage===8?'#071529':round.stage===5?'#123a50':'#0b354d';
         $('dive-veil').hidden=false;$('dive-veil').style.opacity=.95-until*3.25;
       }else if(round.time<(round.stage===9?1.34:.32)&&round.stage>0){
@@ -891,12 +1025,7 @@ function updateSimulation(dt){
       }
     }
     if(['playing','tutorial'].includes(mode)){
-      const right=keys.has('KeyD')||keys.has('ArrowRight')||touchKeys.has('KeyD');
-      const left=keys.has('KeyA')||keys.has('ArrowLeft')||touchKeys.has('KeyA');
-      const up=keys.has('KeyW')||keys.has('ArrowUp')||touchKeys.has('KeyW');
-      const down=keys.has('KeyS')||keys.has('ArrowDown')||touchKeys.has('KeyS');
-      const useStick=stick.id!==null;
-      const ix=useStick?stick.x:Number(right)-Number(left),iy=useStick?stick.y:Number(up)-Number(down);
+      const [ix,iy]=steerInput();
       const normal=1/Math.max(1,Math.hypot(ix,iy)),speed=round.slow>0?3.8:6.2;
       vx=steer(vx,ix,speed*normal,dt,round.species);
       vy=steer(vy,iy,speed*normal,dt,round.species);
@@ -918,7 +1047,7 @@ function endReel(){
 }
 $('showreel').onclick=endReel;
 function attract(now){
- if(mode!=='home'||!booth||document.hidden){
+ if(mode!=='home'||!booth||document.hidden||passport.open){
   endReel();return null;
  }
  if(reelStart===null){
@@ -981,7 +1110,7 @@ function frame(now){
   if(!frozen){const steps=Math.ceil(dt/.05);for(let i=0;i<steps;i++)updateSimulation(dt/steps);}
   if(mode==='victory')advanceVictory(dt);
   toastTime=Math.max(0,toastTime-dt);if(!toastTime)$('toast').classList.remove('show');
-  const autoActive=!round.snag&&['playing','tutorial'].includes(mode),pulling=world.targets.some(t=>t.pulling&&!t.eaten);
+  const autoActive=!round.snag&&!chase&&!meeting&&['playing','tutorial'].includes(mode),pulling=world.targets.some(t=>t.pulling&&!t.eaten);
   const showPull=round.endless?pulling&&round.elapsed<9&&!stageCardTime:pulling||world.biteTime>0;
   $('bite-prompt').hidden=!(autoActive&&showPull);hudText('bite-label',tr(pulling?'bitePrompt':'swallowed'));
   scoreFrame();
@@ -1000,7 +1129,7 @@ function frame(now){
     // Animations still receive only time since the last actual submission.
     renderPhase=renderPhase>=2*renderInterval?0:Math.max(0,renderPhase-renderInterval);
     const renderDt=renderElapsed;renderElapsed=0;const renderStart=performance.now(),renderFrameBefore=profiling?(world.renderer.info?.render?.frame??0):0;
-    const dive=round.endless&&round.status!=='finished'?{time:round.time,seed:round.seed,elapsed:round.elapsed,lap:round.lap,flow:round.flow,snag:round.snag,quiet:quietWater(),soft:prefersReducedMotion()}:null;
+    const dive=round.endless&&round.status!=='finished'?{time:round.time,seed:round.seed,elapsed:round.elapsed,lap:round.lap,flow:round.flow,snag:round.snag,ocean:!!round.ocean,escape:chase,quiet:quietWater(),soft:prefersReducedMotion()}:null;
     world.update(renderDt,attract(now)??{countdown:mode==='countdown'||mode==='paused'&&previousMode==='countdown',expedition,routeTime:round.elapsed-[0,30,75][Math.min(2,round.stage)],player,vx,vy,autoActive,cut,dive,endlessHome:mode==='home'&&expedition,paused:frozen,moving:mode==='playing'&&!round.snag,speed:round.snag?0:dive?endlessSpeed(round):stageSpeed(round.stage,round.difficulty)*(round.slow>0?.48:1),slow:round.slow>0,stage:round.stage,guideRect,reviewRect,view:selectedView,victory});
     if(profiling)profileRenders+=Math.max(0,(world.renderer.info?.render?.frame??0)-renderFrameBefore);
     if(performanceMonitor.sample({dt:renderDt,workMs:performance.now()-renderStart,active:mode==='playing',visible:!document.hidden,highQuality})&&world.applyAdaptiveQuality())showToast('qualityAdaptive');

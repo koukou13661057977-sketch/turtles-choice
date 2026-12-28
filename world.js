@@ -12,12 +12,12 @@ export {createTargetModels} from './models.js?v=4.0.0-release';
 import {makeWaterSurface,makeLightShafts} from './lighting.js?v=4.0.0-release';
 import {createFauna,ROUTE_SPEED} from './fauna.js?v=4.0.0-release';
 import {createThermal} from './thermal.js?v=4.0.0-release';
-import {createWaterway} from './waterway.js?v=4.0.0-release';
+import {createWaterway} from './waterway.js?v=4.0.0-escape';
 import {createCurrent} from './current.js?v=4.0.0-release';
 import {createWake,createVeilfin,prepareVeilfin} from './veilfin.js?v=4.0.0-release';
 import {prepareFace} from './leviathan.js?v=4.0.0-release';
-import {ABYSS_SECONDS,DIVE_DURATIONS} from './endless.js?v=4.0.0-release';
-import {createAbyss} from './abyss.js?v=4.0.0-release';
+import {ABYSS_SECONDS,DIVE_DURATIONS} from './endless.js?v=4.0.0-escape';
+import {createAbyss} from './abyss.js?v=4.0.0-escape';
 import {createDescent} from './descent.js?v=4.0.0-release';
 
 const flatPlastic=new Set(['bag','film','mask','glove','wrapper','sixPack']);
@@ -476,18 +476,23 @@ export class OceanWorld {
     if(this.guideEnabled){this.renderGuide(model.guideRect,dt);return;}
     const heldVictory=this.mode==='results'?this.victoryEnd:null;
     const victory=model.victory??heldVictory;
-    const film=!!victory?.abyss;
+    // Only an actual ending can be held on the results screen. A live
+    // escape borrows the same camera and animal without recording a loss.
+    const escape=victory?null:model.dive?.escape;
+    const encounter=escape??victory;
+    const film=!!encounter?.abyss;
+    const ocean=!!model.dive?.ocean&&!film;
     if(film){
       this.drawAbyss??=createAbyss(this.camera);
       // A screening-room seek can start here without a live round.
       // The paddle wake still needs a finite cruise speed on frame zero.
       model={...model,stage:9,view:'first',autoActive:false,moving:true,speed:model.speed??ROUTE_SPEED,
-        dive:{time:DIVE_DURATIONS[9]+victory.elapsed,quiet:true,soft:victory.soft,flow:{}}};
+        dive:{time:DIVE_DURATIONS[9]+encounter.elapsed,quiet:true,soft:encounter.soft,flow:{}}};
     }else this.drawAbyss?.hide();
     // Ease the visual lean and eye offset to rest before control passes to
     // the ending, even when the swimmer is holding a direction at the cut.
     // Only the pose changes here. Steering and collision stay on the clock.
-    if(!film&&model.stage===9&&model.dive?.quiet){
+    if(!film&&!ocean&&model.stage===9&&model.dive?.quiet){
       const end=DIVE_DURATIONS[9];
       const lean=1-C.MathUtils.smoothstep(model.dive.time,end-.85,end);
       if(lean<1)model={...model,vx:model.vx*lean,vy:model.vy*lean};
@@ -524,13 +529,15 @@ export class OceanWorld {
     const seaTime=model.dive?.time??0;
     // Clear the shell from above before lowering to eye height. There is
     // no camera cut, even if the player used chase view the whole way.
-    const approach=model.stage===9&&model.dive?.quiet&&model.view!=='first'?
+    const approach=!ocean&&model.stage===9&&model.dive?.quiet&&model.view!=='first'?
       C.MathUtils.smoothstep(seaTime,70.2,74.48):0;
     const atEye=film||this.mode==='play'&&model.view==='first';
     const firstPerson=atEye||approach>.84;
     const chaseFov=(model.reel||model.dive)&&aspect<1?clamp(2*Math.atan(.30/aspect)*180/Math.PI,48,74):48;
     const eyeFov=aspect<1?clamp(2*Math.atan(.49/aspect)*180/Math.PI,78,96):63;
-    const fov=pose?.fov??C.MathUtils.lerp(chaseFov,eyeFov,atEye?1:approach);
+    const dodge=escape?.evade??0,side=escape?.side??1;
+    const rush=escape&&!escape.soft?Math.sin(Math.PI*dodge):0;
+    const fov=pose?.fov??(C.MathUtils.lerp(chaseFov,eyeFov,atEye?1:approach)+rush*9);
     if(this.camera.fov!==fov){
       this.camera.fov=fov;
       this.camera.updateProjectionMatrix();
@@ -539,7 +546,7 @@ export class OceanWorld {
     if(firstPerson&&approach>0){
       this.swimmerView.position.y=-.43*(1-C.MathUtils.smoothstep(approach,.84,1));
     }
-    const nearPass=model.stage===9?C.MathUtils.smoothstep(seaTime,19.9,25.7)*(1-C.MathUtils.smoothstep(seaTime,42.6,47.65)):0;
+    const nearPass=!ocean&&model.stage===9?C.MathUtils.smoothstep(seaTime,19.9,25.7)*(1-C.MathUtils.smoothstep(seaTime,42.6,47.65)):0;
     const dipping=nearPass*(model.dive?.soft?.13:aspect<1?.29:.253);
     this.turtle.visible=!firstPerson;
     this.shadow.visible=!firstPerson;
@@ -563,6 +570,17 @@ export class OceanWorld {
         this.camera.rotation.x=C.MathUtils.lerp(this.camera.rotation.x,-.08,rise);
       }
     }
+    // Let the last stroke settle into a missed escape without snapping
+    // the camera or jaw back to centre when control passes to the ending.
+    const steering=film&&!encounter.soft&&!encounter.reduced&&
+      (escape||Math.abs(this.dodgeX)>.001||Math.abs(this.dodgeY)>.001);
+    if(steering){
+      this.dodgeX=smooth(this.dodgeX??0,escape?.x??0,tdt*14);
+      this.dodgeY=smooth(this.dodgeY??0,escape?.y??0,tdt*14);
+      this.camera.position.x+=this.dodgeX*.34+side*rush*.92;
+      this.camera.position.y+=this.dodgeY*.28+.29*rush;
+      this.camera.rotateZ(-.036*this.dodgeX-.18*side*rush);
+    }else this.dodgeX=this.dodgeY=0;
     this.shadow.position.x=this.turtle.position.x+.8;this.shadow.position.z=this.turtle.position.z-.5;
     this.shadow.material.uniforms.uOpacity.value=.1+(1-h)*.035;
     const routeClock=Number.isFinite(model.dive?.time)?model.dive.time:Number.isFinite(model.routeTime)?model.routeTime:t;
@@ -580,11 +598,11 @@ export class OceanWorld {
     this.previousBank=bankAngle*.85;
     const scroll=tracked?ROUTE_SPEED:0;
     this.passageField=null;
-    if(model.stage!==9)this.eddies?.hide();
+    if(model.stage!==9||ocean)this.eddies?.hide();
     const deep=model.dive&&model.stage>=3&&!home&&!pose&&!model.countdown;
     if(deep){
       this.current??=createCurrent(this.scene);
-      if(model.stage>=7)this.veilfin??=createVeilfin(this.frame);
+      if(model.stage>=7&&!ocean)this.veilfin??=createVeilfin(this.frame);
       for(const mesh of [this.shadow,this.sand,this.surface,this.rays,this.ridge,this.particles,this.fish,...this.biomes,...this.passage.meshes,...this.distantTurtles,...this.decor])mesh.visible=false;
       const info={...model.dive,camera:this.camera,stage:model.stage,speed:scroll,high:this.highQuality&&!this.adaptiveQuality};
       const depth=clamp((model.stage-3)/6,0,1);
@@ -608,9 +626,9 @@ export class OceanWorld {
           anchor(zone,routeClock,jelly.position);animateJelly(jelly,t,i);
         }
       }
-      if(info.stage>=7)this.passageField=this.veilfin.update(tdt,model,info);
+      if(info.stage>=7&&!ocean)this.passageField=this.veilfin.update(tdt,model,info);
       else this.veilfin?.hide();
-      if(info.stage===9){
+      if(info.stage===9&&!ocean){
         this.eddies??=createWake(this.scene);
         this.eddies.update(9,routeClock,info.soft,info.high);
       }
@@ -748,7 +766,7 @@ export class OceanWorld {
     lightTide(this,zone,routeClock,active,model.player,pulse,model.dive?.flow,this.passageField);
     if(this.targets.length){
       const stage=model.stage,dark=stage===5?1-C.MathUtils.smoothstep(routeClock,31,36):
-        stage===8?1-C.MathUtils.smoothstep(routeClock,49,58):stage===9?1-C.MathUtils.smoothstep(routeClock,66,72):1;
+        stage===8?1-C.MathUtils.smoothstep(routeClock,49,58):stage===9&&!ocean?1-C.MathUtils.smoothstep(routeClock,66,72):1;
       const energy=deep?(.31+.135*Math.sin(routeClock*1.32+.8))*dark:0;
       const warm=stage===3||stage===6||pulse>.6;
       for(const light of this.reflections){
@@ -820,16 +838,18 @@ export class OceanWorld {
     if(model.victory)this.holdVictory(model.victory);
     this.updateVictory(victory,model.player,pose);
     if(film){
-      this.drawAbyss.update(this.renderer,victory);
-      if(!victory.reduced&&!victory.soft){
-        const tt=victory.elapsed,drag=C.MathUtils.smoothstep(tt,2.16,2.68);
+      this.drawAbyss.update(this.renderer,steering?{...encounter,x:this.dodgeX,y:this.dodgeY}:encounter);
+      if(!encounter.reduced&&!encounter.soft){
+        const tt=encounter.elapsed,drag=C.MathUtils.smoothstep(tt,2.16,2.68)*(1-dodge);
         // Pull at the tips while the wrists remain outside the frame.
         for(const {pivot,blade} of this.paddles){
           pivot.rotation.z+=Math.sign(pivot.position.x)*drag*.23;
           blade.rotation.x-=drag*.19;
           pivot.position.y-=drag*.12;
+          pivot.rotation.z+=side*rush*.28;
+          blade.rotation.x+=rush*(Math.sign(pivot.position.x)===side?.29:-.24);
         }
-        this.swimmerView.rotation.z=.017*drag*Math.sin(26*tt);
+        this.swimmerView.rotation.z=.017*drag*Math.sin(26*tt)+.073*side*rush+.026*this.dodgeX;
       }
     }
     this.renderer.render(this.scene,this.camera);this.mainFrameValid=true;this.lastFrozen=!!freeze;

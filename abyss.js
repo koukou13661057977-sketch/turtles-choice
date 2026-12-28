@@ -24,7 +24,7 @@ function flotsam(uniforms){
   const points=new T.Points(g,new T.ShaderMaterial({
     uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:`
-    uniform float sky,clock,ratio,plunge,res;
+    uniform float sky,clock,ratio,plunge,res,sweep;
     varying vec3 fx;
     void main(){
       vec3 r=position;
@@ -34,6 +34,9 @@ function flotsam(uniforms){
       float R=(1.-a)*(.64+1.23*r.y);
       vec2 p=R*axis; p.x/=clamp(ratio,.72,1.45);
       p+=vec2(.038*sin(clock+34.*r.z),clock*.022*r.y)*(1.-plunge);
+      // The current peels off into the wake on the side of the missed bite.
+      p.x-=sweep*(.29+.54*r.y)*(1.-R*.35);
+      th+=.26*sweep*sin(th);
       float hot=smoothstep(.78,1.,r.z);
       float weight=sky*(.16+.66*plunge);
       fx=vec3(th,weight*pow(sin(a*3.14159),.53)*(.21+.73*hot),hot);
@@ -119,35 +122,42 @@ function entrainment(uniforms){
 export function createAbyss(camera){
   const root=new T.Group();root.name='final-encounter';camera.add(root);
   const face=createFace(),wide=createVeilfinModel();
-  const uniforms={mouthAt:{value:face.head.position},clock:{value:0},ratio:{value:1},sky:{value:0},black:{value:0},plunge:{value:0},res:{value:1}};
+  const uniforms={sweep:{value:0},mouthAt:{value:face.head.position},clock:{value:0},ratio:{value:1},sky:{value:0},black:{value:0},plunge:{value:0},res:{value:1}};
   const grade=screenPlane(`
+    uniform float sweep;
     void main(){
       float edge=smoothstep(.22,1.52,length(p*vec2(.8,1.)));
       float alpha=mix(edge*(.15+.43*plunge)*sky,1.,black);
-      gl_FragColor=vec4(0.,0.,0.,alpha);
+      float foam=abs(sweep)*smoothstep(-.45,1.,-p.x*sign(sweep));
+      vec3 tint=vec3(.06,.56,.68)*foam;
+      gl_FragColor=vec4(tint,alpha+.24*foam*(1.-alpha));
     }`,uniforms,true);
   const trail=flotsam(uniforms),jets=entrainment(uniforms);
   root.add(wide.group,face.head,trail,jets,grade);root.visible=false;
   function hide(){root.visible=false;}
-  function update(renderer,{elapsed:t,soft,reduced}){
+  function update(renderer,{elapsed:t,soft,reduced,evade=0,side=1,x=0,y=0}){
     root.visible=true;
     const ratio=camera.aspect,portrait=ss(1/ratio,1,2.5);
-    const calm=soft||reduced;
+    // Three.js culls only explicit false. Interactive replays supply soft
+    // without reduced, so never let undefined expose the alternate animal.
+    const calm=!!(soft||reduced);
     const lunge=calm?0:face.pose(t);
+    const rush=Math.sin(evade*Math.PI);
+    uniforms.sweep.value=calm?0:side*rush;
     const black=calm?ss(t,3.74,4.77):ss(t,2.713,2.75);
     uniforms.black.value=black;
     uniforms.ratio.value=ratio;
-    uniforms.clock.value=t;
-    uniforms.sky.value=calm?0:ss(t,1.87,2.49);
+    uniforms.clock.value=t+1.1*evade;
+    uniforms.sky.value=calm?0:ss(t,1.87,2.49)*(1-ss(evade,.71,1));
     uniforms.res.value=Math.max(.64,renderer.domElement.height/996);
-    uniforms.plunge.value=calm?0:ss(t,2.23,2.7);
+    uniforms.plunge.value=calm?0:lerp(ss(t,2.23,2.7),1,rush);
     wide.group.visible=calm&&black<1;
     face.head.visible=!calm&&t>=1.2&&black<1;
     trail.visible=!calm&&t>1.87&&black<1;
     jets.visible=!calm&&t>1.95&&black<1;
     grade.visible=black>0||trail.visible;
     if(calm){
-      const u=ss(t,0,4.7),a=wide.group;
+      const u=ss(t+2.2*evade,0,4.7),a=wide.group;
       const distance=portrait*9+(reduced?48:34);
       const span=reduced?22:76;
       a.position.set(span*(.49-u),11.6+8.17*u,-distance-6*u);
@@ -159,8 +169,20 @@ export function createAbyss(camera){
     const advance=ss(t,1.22,2.18),flare=Math.sin(Math.PI*lunge);
     const d=lerp(106,38,advance)*(1+.84*portrait);
     const dz=lerp(d,-3.5,lunge);
-    face.head.position.set(.44*(1-advance)+.13*flare*Math.sin(t*56),
-      .19+1.08*advance+.13*flare*Math.cos(t*65),-dz);
+    const lean=(1-ss(evade,0,.28))*(1-.39*portrait);
+    face.head.position.set(.44*(1-advance)+.13*flare*Math.sin(t*56)-x*lean*2.35,
+      .19+1.08*advance+.13*flare*Math.cos(t*65)-y*lean*1.65,-dz);
+    if(evade>0){
+      // Clear the lip first. Turn the mantle away before bringing the eye
+      // abreast of the swimmer, then accelerate the trailing fins past us.
+      const slip=ss(evade,0,.67),wake=ss(evade,.43,1);
+      const head=face.head;
+      head.rotation.y+=side*.43*ss(evade,.14,.57);
+      head.rotation.z+=side*rush*.13;
+      head.position.x-=side*(25*slip+36*wake);
+      head.position.y-=4.1*slip+.86*wake;
+      head.position.z=lerp(-dz,50,ss(evade,.30,1));
+    }
   }
   return {hide,update,root};
 }

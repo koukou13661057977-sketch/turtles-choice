@@ -477,7 +477,7 @@ export function createWaterway(scene,radiance=makeRadiance(),canopy=null){
     const eclipse=smoothstep(t,16,18.67)*(1-smoothstep(t,19,21.56));
     const fade=1-smoothstep(t,34.7,39.7);
     const sun=fade*(1-.72*eclipse);
-    const dusk=stage===5?smoothstep(t,30.9,36):stage===8?smoothstep(t,48,61):stage===9?smoothstep(t,65,74):0;
+    const dusk=stage===5?smoothstep(t,30.9,36):stage===8?smoothstep(t,48,61):stage===9&&!info.ocean?smoothstep(t,65,74):0;
     uniforms.crush.value=dusk;
     uniforms.afterglow.value=stage===3?sun:stage===5?smoothstep(t,30,39.8):0;
     uniforms.pulse.value=info.pulse||0;
